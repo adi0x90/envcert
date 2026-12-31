@@ -1,0 +1,9 @@
+{
+  "tests": [
+    {
+      "title": "Charge shipping at $49",
+      "rationale": "Issue #42 says free shipping starts at $50. The existing $45 example misses the last dollar below the cutoff.",
+      "code": "from shipping import ships_free\n\ndef test_last_paid_dollar():\n    assert ships_free(49) is False\n"
+    }
+  ]
+}

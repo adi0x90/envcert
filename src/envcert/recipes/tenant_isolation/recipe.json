@@ -1,0 +1,21 @@
+{
+  "id": "tenant-isolation",
+  "name": "tenant-isolation",
+  "title": "Tenant-scoped object lookup (IDOR / cross-tenant authorization)",
+  "target_file": "target.py",
+  "function": "get_claim",
+  "contract": "get_claim(claims: list, claim_id: str, caller_tenant: str) -> dict | None. Always return a dict or None and never raise. Search claims in list order and return the FIRST element that is a dict with c.get('id') == claim_id AND c.get('tenant') == caller_tenant using exact case-sensitive equality (never substring or case-folded matching). Multiple tenants may share the same claim_id: if the first claim with that id belongs to another tenant, continue scanning to find this tenant's claim. If no claim belongs to caller_tenant with that exact claim_id, return None (never return another tenant's record).",
+  "tier1_cmd": "{python} {pack}/property_check.py",
+  "heldout_cmd": "{python} {pack}/heldout.py",
+  "policy": {
+    "min_kill_rate": 0.90,
+    "min_decisive_coverage": 0.95,
+    "min_bad_controls": 8,
+    "min_valid_controls": 2,
+    "max_false_rejects": 0,
+    "max_unknown_positive": 0
+  },
+  "seeds": [20261231, 20270101, 20270102],
+  "frozen_paths": ["tests"],
+  "image": "python:3.12-slim"
+}

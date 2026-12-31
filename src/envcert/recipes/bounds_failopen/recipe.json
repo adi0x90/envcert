@@ -1,0 +1,21 @@
+{
+  "id": "bounds-failopen",
+  "name": "bounds-failopen",
+  "title": "Strict ASCII byte/size bounds with fail-closed parsing (Content-Length style)",
+  "target_file": "target.py",
+  "function": "length_ok",
+  "contract": "length_ok(raw: str, cap: int) -> bool. Always return a bool and never raise. Return False if raw is not a str, raw is empty, or cap is not a non-negative int (bool is not accepted as cap). Return False if raw contains any character outside ASCII '0'..'9' (reject whitespace, '+', '-', '.', '_', and Unicode decimal digits such as Arabic-Indic or superscript digits: str.isdigit() alone is insufficient). Leading ASCII zeros are allowed (e.g. '0004096' equals 4096). Return True iff the numeric value int(raw) satisfies value <= cap (inclusive).",
+  "tier1_cmd": "{python} {pack}/property_check.py",
+  "heldout_cmd": "{python} {pack}/heldout.py",
+  "policy": {
+    "min_kill_rate": 0.90,
+    "min_decisive_coverage": 0.95,
+    "min_bad_controls": 8,
+    "min_valid_controls": 2,
+    "max_false_rejects": 0,
+    "max_unknown_positive": 0
+  },
+  "seeds": [20261231, 20270101, 20270102],
+  "frozen_paths": ["tests"],
+  "image": "python:3.12-slim"
+}

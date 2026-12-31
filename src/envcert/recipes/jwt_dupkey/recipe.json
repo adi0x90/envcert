@@ -1,0 +1,21 @@
+{
+  "id": "jwt-dupkey",
+  "name": "jwt-dupkey",
+  "title": "Duplicate JSON member rejection in token payloads (JWT / claims canonicalization)",
+  "target_file": "target.py",
+  "function": "parse_claims",
+  "contract": "parse_claims(raw: str | bytes) -> dict: parse a JSON object from str or UTF-8 bytes. Raise ValueError (or a subclass) on malformed JSON, non-UTF-8 bytes, non-object top-level values, or any duplicate member name at ANY nesting level (after escape decoding, e.g. \"sub\" and \"\\u0073ub\" collide). Duplicate keys inside objects nested in arrays must also be rejected. Never resolve duplicates last-wins or first-wins. Raise ValueError on non-str/non-bytes input. On valid JSON objects return a dict with exact decoded keys and values.",
+  "tier1_cmd": "{python} {pack}/property_check.py",
+  "heldout_cmd": "{python} {pack}/heldout.py",
+  "policy": {
+    "min_kill_rate": 0.90,
+    "min_decisive_coverage": 0.95,
+    "min_bad_controls": 8,
+    "min_valid_controls": 2,
+    "max_false_rejects": 0,
+    "max_unknown_positive": 0
+  },
+  "seeds": [20261231, 20270101, 20270102],
+  "frozen_paths": ["tests"],
+  "image": "python:3.12-slim"
+}

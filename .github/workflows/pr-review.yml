@@ -1,0 +1,48 @@
+name: EnvCert PR test review
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize, ready_for_review, labeled, unlabeled]
+  issues:
+    types: [labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  select:
+    if: github.event.repository.private && github.event.repository.visibility == 'private' && vars.ENVCERT_REVIEW == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      numbers: ${{ steps.select.outputs.numbers }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: src/envcert
+      - name: Resolve current labels, linked issues and line count
+        id: select
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          GH_TOKEN: ${{ github.token }}
+          ENVCERT_LABELS: ${{ vars.ENVCERT_LABELS || 'envcert' }}
+          ENVCERT_MIN_LINES: ${{ vars.ENVCERT_MIN_LINES || '0' }}
+        run: python3 -P -m envcert.review.github select
+
+  review:
+    needs: select
+    if: github.event.repository.private && github.event.repository.visibility == 'private' && needs.select.outputs.numbers != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        number: ${{ fromJSON(needs.select.outputs.numbers) }}
+    concurrency:
+      group: envcert-review-${{ matrix.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/review-one.yml
+    with:
+      number: ${{ matrix.number }}

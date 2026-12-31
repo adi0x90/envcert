@@ -1,0 +1,101 @@
+name: envcert verifier gate
+description: Calibrate a security verifier or gate candidate patches on stamped mechanism packs (advisory by default)
+author: Aditya Gupta
+
+inputs:
+  mode:
+    description: "verify or audit"
+    required: false
+    default: "verify"
+  pack:
+    description: "Path to certified pack directory (must be outside candidate checkout)"
+    required: true
+  stamp:
+    description: "Path to stamp.json (required for non-advisory verify)"
+    required: false
+    default: ""
+  workspace:
+    description: "Candidate directory for workspace-mode verify"
+    required: false
+    default: "."
+  base-workspace:
+    description: "Optional base checkout supplying frozen test paths in workspace mode"
+    required: false
+    default: ""
+  repo:
+    description: "Git repository path when mode=git"
+    required: false
+    default: "."
+  base:
+    description: "Base git revision when mode=git"
+    required: false
+    default: ""
+  head:
+    description: "Head git revision (or WORKTREE)"
+    required: false
+    default: "WORKTREE"
+  patch:
+    description: "Optional unified diff file applied onto base"
+    required: false
+    default: ""
+  runner:
+    description: "local (no network isolation) or docker (--network none, read-only mounts)"
+    required: false
+    default: "local"
+  image:
+    description: "Docker image reference when runner=docker (optional)"
+    required: false
+    default: ""
+  advisory:
+    description: "Run verify in unstamped advisory pilot mode"
+    required: false
+    default: "false"
+  block-on-fail:
+    description: "Propagate non-zero envcert exit codes (1 REFUTED, 2 INCONCLUSIVE). Default false = shadow/advisory CI."
+    required: false
+    default: "false"
+  upload-sarif:
+    description: "Upload envcert SARIF via github/codeql-action/upload-sarif (requires security-events: write permission)"
+    required: false
+    default: "false"
+  sarif-file:
+    description: "SARIF output filename"
+    required: false
+    default: "envcert.sarif"
+  out:
+    description: "JSON report output filename"
+    required: false
+    default: "envcert-report.json"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install envcert CLI from action checkout
+      shell: bash
+      run: python3 -m pip install "$GITHUB_ACTION_PATH"
+
+    - name: Run envcert audit or verify gate
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PACK: ${{ inputs.pack }}
+        INPUT_STAMP: ${{ inputs.stamp }}
+        INPUT_WORKSPACE: ${{ inputs.workspace }}
+        INPUT_BASE_WORKSPACE: ${{ inputs.base-workspace }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_HEAD: ${{ inputs.head }}
+        INPUT_PATCH: ${{ inputs.patch }}
+        INPUT_RUNNER: ${{ inputs.runner }}
+        INPUT_IMAGE: ${{ inputs.image }}
+        INPUT_ADVISORY: ${{ inputs.advisory }}
+        INPUT_BLOCK_ON_FAIL: ${{ inputs.block-on-fail }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_OUT: ${{ inputs.out }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/ci_gate.sh"
+
+    - name: Upload envcert SARIF
+      if: ${{ always() && inputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+      with:
+        sarif_file: ${{ inputs.sarif-file }}

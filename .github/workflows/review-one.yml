@@ -1,0 +1,97 @@
+name: EnvCert single PR
+on:
+  workflow_call:
+    inputs:
+      number:
+        type: number
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+env:
+  ENVCERT_LABELS: ${{ vars.ENVCERT_LABELS || 'envcert' }}
+  ENVCERT_MIN_LINES: ${{ vars.ENVCERT_MIN_LINES || '0' }}
+  ENVCERT_OMP: ${{ vars.ENVCERT_OMP }}
+
+jobs:
+  measure:
+    if: github.event.repository.private && github.event.repository.visibility == 'private' && vars.ENVCERT_REVIEW == 'true' && (github.event_name == 'pull_request_target' || github.event_name == 'issues')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      context: ${{ steps.measure.outputs.context }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            src/envcert
+            .github/actions/review
+            .github/envcert-contracts
+      - uses: ./.github/actions/review
+        id: measure
+        with:
+          number: ${{ inputs.number }}
+
+  propose:
+    needs: measure
+    if: github.event.repository.private && github.event.repository.visibility == 'private' && vars.ENVCERT_OMP == 'true' && needs.measure.outputs.context != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: envcert-omp
+    permissions:
+      contents: read
+    outputs:
+      proposals: ${{ steps.generate.outputs.proposals }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: src/envcert
+      - name: Install checksummed OMP 19.6.0 for x64 Linux
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 2 -o omp.download \
+            https://github.com/can1357/oh-my-pi/releases/download/v19.6.0/omp-linux-x64
+          echo '7e2a5ce837f9924b7f7f3fbd5f74577fdccf08f97e42876d4481472e27c26d7c  omp.download' | sha256sum -c -
+          install -m 755 omp.download omp
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Request suggestions without agent tools
+        id: generate
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          CONTEXT_B64: ${{ needs.measure.outputs.context }}
+          MODEL: ${{ vars.ENVCERT_MODEL }}
+          OPENAI_API_KEY: ${{ secrets.ENVCERT_OPENAI_API_KEY }}
+        run: |
+          cd "$RUNNER_TEMP"
+          printf '%s' "$CONTEXT_B64" | base64 -d > context.json
+          if ! python3 -P -m envcert.review.omp context.json --model "$MODEL" --out proposals.json; then
+            echo "::warning::OMP failed. See the advisory report."
+          fi
+          test -s proposals.json
+          echo "proposals=$(base64 -w0 proposals.json)" >> "$GITHUB_OUTPUT"
+
+  replay:
+    needs: propose
+    if: github.event.repository.private && github.event.repository.visibility == 'private' && needs.propose.outputs.proposals != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            src/envcert
+            .github/actions/review
+            .github/envcert-contracts
+      - uses: ./.github/actions/review
+        with:
+          number: ${{ inputs.number }}
+          proposals: ${{ needs.propose.outputs.proposals }}

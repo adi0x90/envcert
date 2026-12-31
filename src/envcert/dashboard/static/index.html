@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EnvCert · Review dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body class="locked">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="mark" viewBox="0 0 24 24"><path d="M12 2v5m7.07-2.07-3.54 3.54M22 12h-5m2.07 7.07-3.54-3.54M12 22v-5m-7.07 2.07 3.54-3.54M2 12h5M4.93 4.93l3.54 3.54"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></symbol>
+    <symbol id="tests" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M2 6l2 2 3-4m-5 8 2 2 3-4m-5 8 2 2 3-4"/></symbol>
+    <symbol id="report" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5ZM14 3v5h5m-10 4h6m-6 4h6"/></symbol>
+    <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V3m0 12c0-5 12-1 12-6"/></symbol>
+    <symbol id="history-clock" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1.2 7M12 7v5l3 2"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3c0 7-2 9-8 9 6 0 8 2 8 9 0-7 2-9 8-9-6 0-8-2-8-9Zm9-1v6m-3-3h6"/></symbol>
+    <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.5"/></symbol>
+    <symbol id="done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="laptop" viewBox="0 0 24 24"><path d="M4 16V5h16v11M2 18h20l-1 2H3Z"/></symbol>
+    <symbol id="all" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="repo" viewBox="0 0 24 24"><path d="M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12M18 17v4M9 7h6"/></symbol>
+    <symbol id="sample" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7L4 19a1.4 1.4 0 0 0 1 2h14a1.4 1.4 0 0 0 1-2l-6-9V3M8 14h8"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="sync" viewBox="0 0 24 24"><path d="M21 10a9 9 0 0 0-15-5L3 8m0-5v5h5M3 14a9 9 0 0 0 15 5l3-3m0 5v-5h-5"/></symbol>
+    <symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h8m5 0h5"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="13.5" cy="17" r="2.5"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="pull" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M6 7.5v9m12 0V9a4 4 0 0 0-4-4h-3m3-3-3 3 3 3"/></symbol>
+    <symbol id="import" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><path d="M5 12h.1M12 12h.1M19 12h.1" stroke-width="3.5"/></symbol>
+  </svg>
+  <section id="lockscreen" aria-labelledby="unlock-title">
+    <form id="pair">
+      <div class="brand"><svg class="icon" aria-hidden="true"><use href="#mark"/></svg>EnvCert</div>
+      <h1 id="unlock-title">Unlock this workspace</h1>
+      <p>Enter the one-time code from the terminal where you started EnvCert. Codes expire in five minutes.</p>
+      <label>Pairing code<input id="pair-code" type="password" required autofocus maxlength="64" autocomplete="off" spellcheck="false" placeholder="Paste your code"></label>
+      <p role="alert" class="error" id="pair-error"></p>
+      <button type="submit" class="primary">Unlock dashboard</button>
+      <details><summary>Get a new code</summary>
+        <p>Run this on the dashboard host as the workspace owner. Use the same <code>--workspace</code> or <code>--db</code> option as the server.</p>
+        <pre>envcert dashboard pair</pre>
+        <p>For read-only access, ask the owner for a viewer code.</p>
+      </details>
+    </form>
+  </section>
+  <aside id="sidebar">
+    <a class="brand" href="#/all"><svg class="icon" aria-hidden="true"><use href="#mark"/></svg>EnvCert</a>
+    <nav id="repositories" aria-label="Repositories"></nav>
+    <button type="button" class="local quiet" id="workspace-settings" aria-haspopup="dialog">
+      <svg class="icon" aria-hidden="true"><use href="#settings"/></svg>Workspace settings
+    </button>
+  </aside>
+  <div class="workspace">
+    <header>
+      <button type="button" class="mobile" id="toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar"><svg class="icon"><use href="#menu"/></svg></button>
+      <nav id="crumbs" aria-label="Breadcrumb"></nav>
+      <div class="inline session"><span id="viewer" hidden>Read only</span>
+        <button class="quiet" type="button" id="commands" aria-label="Commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k"><svg class="icon" aria-hidden="true"><use href="#search"/></svg><span>Commands</span><kbd id="shortcut">⌘ K</kbd></button>
+      </div>
+    </header>
+    <div id="message" role="status"></div>
+    <main id="main"><p>Loading repositories…</p></main>
+  </div>
+  <dialog id="workspace-dialog" aria-labelledby="workspace-title">
+    <div class="split"><h2 id="workspace-title">Workspace settings</h2><button class="quiet" type="button" aria-label="Close" id="close-settings"><svg class="icon"><use href="#close"/></svg></button></div>
+    <div class="inline identity"><svg class="icon" aria-hidden="true"><use href="#laptop"/></svg><div><b id="workspace-name"></b><p id="privileges"></p></div></div>
+    <div id="workspace-repo"></div>
+    <button class="quiet" type="button" id="refresh"><svg class="icon" aria-hidden="true"><use href="#sync"/></svg>Reload local data</button>
+    <button class="quiet" type="button" id="lock"><svg class="icon" aria-hidden="true"><use href="#exit"/></svg>Sign out</button>
+  </dialog>
+  <dialog id="palette" aria-label="Commands">
+    <div class="inline prompt"><svg class="icon" aria-hidden="true"><use href="#search"/></svg>
+      <input type="text" id="command-search" role="combobox" aria-label="Find a command, repository or PR" aria-autocomplete="list" aria-controls="choices" aria-expanded="true" autocomplete="off" spellcheck="false" placeholder="Search commands, repositories or PRs…" autofocus>
+      <button type="button" class="quiet" id="close-palette" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <div id="choices" role="listbox" aria-label="Results"></div>
+    <div class="keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>↵</kbd> Open <kbd>Esc</kbd> Close</div>
+  </dialog>
+  <dialog id="connect" aria-labelledby="connect-title">
+    <form id="add-form">
+      <div class="split"><h2 id="connect-title">Connect repository</h2><button type="button" class="quiet" id="cancel" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button></div>
+      <label>Repository<input id="repo-name" placeholder="owner/repository" required maxlength="200" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" id="offline"> Local imports only</label>
+      <p id="connection-info"></p>
+      <p class="error" role="alert" id="connection-error"></p>
+      <button class="primary" type="submit">Connect repository</button>
+    </form>
+  </dialog>
+</body>
+</html>

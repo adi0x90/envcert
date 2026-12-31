@@ -1,0 +1,71 @@
+name: EnvCert advisory measurement
+description: Fetch immutable Git objects and test only in isolated containers
+inputs:
+  number:
+    description: PR number
+    required: true
+  proposals:
+    description: Optional base64 JSON from the isolated inference job
+    default: ""
+    required: false
+outputs:
+  context:
+    description: Bounded base64 generation context for eligible internal PRs only
+    value: ${{ steps.review.outputs.context }}
+runs:
+  using: composite
+  steps:
+    - name: Recheck eligibility and fetch Git objects without a working tree
+      id: stage
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.workspace }}/src
+        GH_TOKEN: ${{ github.token }}
+        NUMBER: ${{ inputs.number }}
+      run: |
+        cd "$RUNNER_TEMP" || exit 1
+        python3 -P -m envcert.review.github prepare "$NUMBER"
+    - name: Measure PR tests, variants and proposed tests
+      id: review
+      if: steps.stage.outputs.selected == 'true'
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.workspace }}/src
+        GENERATE: ${{ steps.stage.outputs.internal == 'true' && env.ENVCERT_OMP == 'true' }}
+        PROPOSALS_B64: ${{ inputs.proposals }}
+        IMAGE: python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+      run: |
+        cd "$RUNNER_TEMP" || exit 1
+        docker pull "$IMAGE"
+        args=()
+        for pack in "$GITHUB_WORKSPACE"/.github/envcert-contracts/*/pack.json; do
+          if [[ -f "$pack" ]]; then args+=(--pack "${pack%/*}"); fi
+        done
+        if [[ -n "$PROPOSALS_B64" ]]; then
+          printf '%s' "$PROPOSALS_B64" | base64 -d > proposals.json
+          args+=(--proposals proposals.json)
+        elif [[ "$GENERATE" == true ]]; then
+          args+=(--context-out context.json)
+        fi
+        if ! python3 -P -m envcert review --metadata pr.json --repo objects.git --out-dir report --image "$IMAGE" "${args[@]}"; then
+          echo "::warning::EnvCert review incomplete. See the advisory report."
+        fi
+        cat report/summary.md >> "$GITHUB_STEP_SUMMARY"
+        if [[ "$GENERATE" == true && -s context.json && -z "$PROPOSALS_B64" ]]; then
+          echo "context=$(base64 -w0 context.json)" >> "$GITHUB_OUTPUT"
+        fi
+    - id: upload
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      if: always() && steps.stage.outputs.selected == 'true'
+      with:
+        name: envcert-pr-${{ inputs.number }}${{ inputs.proposals && '-replay' || '' }}
+        path: ${{ runner.temp }}/report/
+        if-no-files-found: error
+        retention-days: 7
+    - name: Link report in the job summary
+      if: steps.upload.outputs.artifact-url != ''
+      shell: bash
+      env:
+        REPORT_URL: ${{ steps.upload.outputs.artifact-url }}
+      run: |
+        printf '\n[Download HTML and JSON report](%s)\n' "$REPORT_URL" >> "$GITHUB_STEP_SUMMARY"

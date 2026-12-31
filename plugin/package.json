@@ -1,0 +1,10 @@
+{
+  "name": "envcert-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dual Claude Code / OMP plugin packaging for envcert",
+  "omp": {
+    "extensions": ["./extensions/envcert.ts"]
+  }
+}

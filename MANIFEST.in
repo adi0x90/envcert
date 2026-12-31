@@ -1,0 +1,10 @@
+include LICENSE NOTICE README.md SECURITY.md SPEC.md Makefile action.yml
+include .github/workflows/pr-review.yml .github/workflows/review-one.yml
+include .github/actions/review/action.yml .claude-plugin/marketplace.json
+include docs/ASSESSMENT.md docs/DASHBOARD.md docs/GETTING-STARTED.md docs/PR-REVIEW.md docs/PYTHON-PROJECTS.md docs/RELEASE.md
+include scripts/ci_gate.sh scripts/build-requirements.txt scripts/release_check.py
+include plugin/.claude-plugin/plugin.json plugin/package.json plugin/extensions/envcert.ts
+include plugin/hooks/hooks.json plugin/hooks/pre_tool.py plugin/skills/envcert/SKILL.md
+include examples/semgrep_verifier.py examples/pr-review/demo.py examples/pr-review/response.json examples/pr-review/omp_smoke.py
+include examples/pr-review/pytest/driver.py examples/pr-review/pytest/Dockerfile
+include tests/dashboard_client.py

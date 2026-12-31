@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "envcert-marketplace",
+  "owner": { "name": "Aditya Gupta" },
+  "metadata": { "version": "0.1.0", "description": "envcert verifier calibration and mechanism gate plugin" },
+  "plugins": [
+    {
+      "name": "envcert",
+      "version": "0.1.0",
+      "source": "./plugin",
+      "description": "Calibrate security verifiers and gate agent patches on stamped mechanism packs"
+    }
+  ]
+}

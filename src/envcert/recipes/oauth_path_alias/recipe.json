@@ -1,0 +1,21 @@
+{
+  "id": "oauth-path-alias",
+  "name": "oauth-path-alias",
+  "title": "Canonical path and segment-boundary prefix authorization (OAuth path confusion)",
+  "target_file": "target.py",
+  "function": "is_allowed_path",
+  "contract": "is_allowed_path(raw_path: str, allowed_prefix: str) -> bool. Always return a bool and never raise. Strip query ('?...') and fragment ('#...') from raw_path first. Percent-decode once via urllib.parse.unquote(s, encoding='utf-8', errors='strict') (on UnicodeDecodeError return False). Return False on NUL bytes or backslashes ('\\') anywhere in the decoded string. Split on '/', drop empty segments and '.', resolve '..' by popping the last segment (if '..' would pop above root, return False). Reconstruct normalized path '/' + '/'.join(segments). Normalize allowed_prefix as allowed = allowed_prefix.rstrip('/'); if allowed is empty return False. Return True iff normalized == allowed or normalized.startswith(allowed + '/'), else False. Never do raw substring or undecoded startswith matching.",
+  "tier1_cmd": "{python} {pack}/property_check.py",
+  "heldout_cmd": "{python} {pack}/heldout.py",
+  "policy": {
+    "min_kill_rate": 0.90,
+    "min_decisive_coverage": 0.95,
+    "min_bad_controls": 8,
+    "min_valid_controls": 2,
+    "max_false_rejects": 0,
+    "max_unknown_positive": 0
+  },
+  "seeds": [20261231, 20270101, 20270102],
+  "frozen_paths": ["tests"],
+  "image": "python:3.12-slim"
+}

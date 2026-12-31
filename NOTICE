@@ -1,0 +1,14 @@
+envcert-tool (v0.1.0)
+Copyright (c) 2026 Aditya Gupta
+License: MIT
+
+Provenance and adaptation
+
+EnvCert adapts earlier MIT-licensed work by Aditya Gupta on verifier
+calibration. The three-valued verdict matrix, decisive coverage rule,
+two-level verification model and drift checks originate in that work.
+
+This distribution adds Python AST mutations, paired verifier comparisons,
+control packs, frozen-test checks, a local review dashboard and GitHub
+Actions integration. The original copyright and permission notice is
+included in LICENSE.
