@@ -12,6 +12,22 @@ license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Aditya Gupta" }]
 dependencies = []
+keywords = [
+    "mutation-testing",
+    "pr-review",
+    "test-generation",
+    "security-testing",
+    "patch-verification",
+    "appsec",
+    "semgrep",
+    "pytest",
+    "devsecops",
+    "reward-hacking",
+]
+
+[project.urls]
+Repository = "https://github.com/adi0x90/envcert"
+Issues = "https://github.com/adi0x90/envcert/issues"
 
 [project.scripts]
 envcert = "envcert.cli:main"
