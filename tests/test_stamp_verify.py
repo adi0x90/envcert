@@ -73,12 +73,12 @@ class VerifyFixture(unittest.TestCase):
     def git(self, *args: str) -> str:
         p = subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True, check=False)
         self.assertEqual(p.returncode, 0, f"git {args}: {p.stderr}")
-        return p.stdout.strip()
+        return p.stdout
 
     def commit(self, msg: str) -> str:
         self.git("add", "-A")
         self.git("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q", "-m", msg)
-        return self.git("rev-parse", "HEAD")
+        return self.git("rev-parse", "HEAD").strip()
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -202,6 +202,7 @@ class TestVerifyGate(VerifyFixture):
         diff_text = self.git("diff", self.base_sha, self.good_sha)
         pf = self.tmp / "good.patch"
         pf.write_text(diff_text, encoding="utf-8")
+        self.git("apply", "--check", str(pf))
         doc, code = run_verify(
             pack_dir=self.pack, stamp_path=self.stamp_path, repo=self.repo, base=self.base_sha,
             patch=pf, out=self.tmp / "patch-v.json",

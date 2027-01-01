@@ -1,10 +1,17 @@
 # EnvCert
 
-**Which bugs would still pass your tests?** EnvCert runs the same Python tests
-against a pull request, its merge base and small changes to the proposed code.
-If a test checks a $50 shipping cutoff at $45 and $50, it can still miss a
-change that gives free shipping at $49. The dashboard shows which tests caught
-each variant and lets you try a check for the missing case.
+**Which bugs would still pass your tests?** EnvCert runs the same Python
+tests against the merge base, the proposed patch and small variations of the
+patch. The dashboard shows which changes the tests catch and where to add
+a regression test.
+
+In this example, all three tests pass on the patch. They also pass when free
+shipping starts a dollar early. The **Variants** tab shows how a $49 order
+exposes the difference.
+
+![EnvCert showing the missed change from 50 to 49, the different results for a $49 order and the test that caught it on rerun](docs/screenshots/missed-variant.png)
+
+[Run the shipping example](docs/GETTING-STARTED.md#see-a-missing-test-in-the-dashboard) · [Explore the dashboard](#inside-a-review) · [Install](#install)
 
 | Goal | Start here | What you get |
 | --- | --- | --- |
@@ -12,10 +19,10 @@ each variant and lets you try a check for the missing case.
 | Automate selected reviews | [GitHub Actions](docs/PR-REVIEW.md) | Label or size rules, job summary and downloadable reports. |
 | Evaluate a verifier and enforce a policy | [Calibration and verification](#commands-and-exit-codes) | An audit of known controls, a stamp for a calibrated verifier and a separate patch verdict. |
 
-[Try the example](docs/GETTING-STARTED.md) · [Project profiles](docs/PYTHON-PROJECTS.md) · [Supported configurations](docs/RELEASE.md) · [Security](SECURITY.md)
+[Project profiles](docs/PYTHON-PROJECTS.md) · [Supported configurations](docs/RELEASE.md) · [Security](SECURITY.md)
 
 This is a local-first preview for a trusted operator. Test suggestions need
-human review. [Independent assessment](docs/ASSESSMENT.md) is pending.
+human review. [Independent human assessment](docs/ASSESSMENT.md) is pending.
 
 ## Install
 
@@ -33,6 +40,38 @@ python3.12 -m venv .venv
 
 To run from source without installing, use
 `PYTHONPATH=src python3.12 -P -m envcert dashboard`.
+
+## Inside a review
+
+The screenshots follow **sample/shipping #73** in an isolated demo workspace.
+Docker ran the tests and variants. The example uses a recorded suggestion
+so you can reproduce it without a model key.
+
+### Compare the same tests on both revisions
+
+The PR raises the free shipping threshold from $45 to $50. The test for the
+old cutoff fails on the base and passes on the patch. The other two tests
+pass on both. None checks the last dollar below the new cutoff.
+
+![PR tests showing three passes on the patch and a failure at the old cutoff on the base](docs/screenshots/pr-tests.png)
+
+### Check the suggested test against the missed variant
+
+The policy says a $49 order still pays for shipping. The proposed assertion
+passes on the patch and fails on the variant, so it catches the change.
+The original review still shows the miss.
+
+![Suggested Python assertion for a $49 order, with separate base, patch and variant results](docs/screenshots/suggested-test.png)
+
+<details>
+<summary>Jump to a review with the command palette</summary>
+
+Press **⌘ K** on macOS or **Ctrl K** elsewhere. Search by repository, PR
+title or number. Use the arrow keys to select a result and Enter to open it.
+
+![Searching for shipping in Commands with the sample pull request selected](docs/screenshots/commands.png)
+
+</details>
 
 ## PR dashboard
 
