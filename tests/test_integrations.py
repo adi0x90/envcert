@@ -232,6 +232,13 @@ class TestManifestsAndSkill(unittest.TestCase):
         for out in ("verdict", "raw-exit-code", "exit-code", "report-path", "markdown-path", "sarif-path"):
             self.assertIn(f"steps.gate.outputs.{out}", text)
         self.assertTrue(CI_GATE_SH.is_file())
+        import tomllib
+        version = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        uses_pins = [line.strip().split("@", 1)[1] for line in readme.splitlines() if "uses: adi0x90/envcert@" in line]
+        self.assertTrue(uses_pins, "README should show Action usage")
+        for pin in uses_pins:
+            self.assertEqual(pin, f"v{version}", f"README uses pin {pin} != pyproject v{version}")
 
 
 class TestSemgrepWrapperAndCiScript(unittest.TestCase):
