@@ -1,17 +1,17 @@
 name: EnvCert verifier gate
-description: Audit a security verifier or verify patches against a stamped EnvCert pack
+description: "Calibrate security verifiers (PoCs, property checks, Semgrep rules) and gate patches on stamped packs — fail-closed REFUTED/INCONCLUSIVE verdicts with SARIF"
 author: Aditya Gupta
 
 inputs:
   mode:
-    description: "verify or audit"
+    description: "Gate mode: audit (calibrate verifier), verify (candidate workspace; alias verify-workspace), or git (git revisions; alias verify-git)"
     required: false
     default: "verify"
   pack:
-    description: "Path to certified pack directory (must be outside candidate checkout)"
+    description: "Path to calibrated pack directory containing pack.json (must be outside candidate checkout)"
     required: true
   stamp:
-    description: "Path to stamp.json (required for non-advisory verify)"
+    description: "Path to stamp.json from envcert stamp (required for verify/git unless advisory: true)"
     required: false
     default: ""
   workspace:
@@ -39,7 +39,7 @@ inputs:
     required: false
     default: ""
   runner:
-    description: "local (no network isolation) or docker (--network none, read-only mounts)"
+    description: "Runner for audit/verify: local (no network isolation) or docker (--network none, read-only mounts)"
     required: false
     default: "local"
   image:
@@ -67,14 +67,35 @@ inputs:
     required: false
     default: "envcert-report.json"
 
+outputs:
+  verdict:
+    description: "CALIBRATED or NOT_CALIBRATED for completed audit; VERIFIED, REFUTED, or INCONCLUSIVE for verify; INCONCLUSIVE on configuration errors"
+    value: ${{ steps.gate.outputs.verdict }}
+  raw-exit-code:
+    description: "Unmasked envcert exit code (0 pass, 1 REFUTED verify, 2 INCONCLUSIVE / NOT_CALIBRATED audit / configuration error)"
+    value: ${{ steps.gate.outputs.raw-exit-code }}
+  exit-code:
+    description: "Effective Action exit code after block-on-fail (equals raw-exit-code when block-on-fail is true, else 0 for verifier verdicts; 2 for config errors)"
+    value: ${{ steps.gate.outputs.exit-code }}
+  report-path:
+    description: "Absolute path to the JSON report written by envcert"
+    value: ${{ steps.gate.outputs.report-path }}
+  markdown-path:
+    description: "Absolute path to the Markdown summary written by envcert"
+    value: ${{ steps.gate.outputs.markdown-path }}
+  sarif-path:
+    description: "Absolute path to the SARIF 2.1.0 output (uploaded when upload-sarif is true)"
+    value: ${{ steps.gate.outputs.sarif-path }}
+
 runs:
   using: "composite"
   steps:
     - name: Install envcert CLI from action checkout
       shell: bash
-      run: python3 -m pip install "$GITHUB_ACTION_PATH"
+      run: python3 -m pip install --disable-pip-version-check --no-input "$GITHUB_ACTION_PATH"
 
     - name: Run envcert audit or verify gate
+      id: gate
       shell: bash
       env:
         INPUT_MODE: ${{ inputs.mode }}
@@ -90,6 +111,7 @@ runs:
         INPUT_IMAGE: ${{ inputs.image }}
         INPUT_ADVISORY: ${{ inputs.advisory }}
         INPUT_BLOCK_ON_FAIL: ${{ inputs.block-on-fail }}
+        INPUT_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
         INPUT_OUT: ${{ inputs.out }}
       run: bash "$GITHUB_ACTION_PATH/scripts/ci_gate.sh"
@@ -98,8 +120,8 @@ runs:
       if: ${{ always() && inputs.upload-sarif == 'true' }}
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
       with:
-        sarif_file: ${{ inputs.sarif-file }}
+        sarif_file: ${{ steps.gate.outputs.sarif-path }}
 
 branding:
-  icon: "shield"
-  color: "blue"
+  icon: "check-square"
+  color: "green"
