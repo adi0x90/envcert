@@ -1,5 +1,9 @@
 # EnvCert
 
+[![CI](https://github.com/adi0x90/envcert/actions/workflows/test.yml/badge.svg)](https://github.com/adi0x90/envcert/actions/workflows/test.yml)
+[![GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-EnvCert%20verifier%20gate-green.svg)](https://github.com/marketplace/actions/envcert-verifier-gate)
+[![PyPI](https://img.shields.io/pypi/v/envcert-tool.svg)](https://pypi.org/project/envcert-tool/)
+
 **Find the bugs your tests would still let through.** EnvCert runs a PR's Python
 tests against the merge base, the patch, and small mutations of the changed code.
 Any mutation the suite still accepts shows up in the dashboard with a diff, an
@@ -11,7 +15,7 @@ and shows the $49 case that catches it.
 
 ![EnvCert showing the missed change from 50 to 49, the different results for a $49 order and the test that caught it on rerun](docs/screenshots/missed-variant.png)
 
-[Run the shipping example](docs/GETTING-STARTED.md#see-a-missing-test-in-the-dashboard) · [Inside a review](#inside-a-review) · [Install](#install)
+[Run the shipping example](docs/GETTING-STARTED.md#see-a-missing-test-in-the-dashboard) · [Inside a review](#inside-a-review) · [Install](#install) · [Marketplace Action](https://github.com/marketplace/actions/envcert-verifier-gate)
 
 | Goal | Start here | What you get |
 | --- | --- | --- |
@@ -317,7 +321,7 @@ jobs:
         id: demo
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check envcert-tool==0.1.3
+          python3 -m pip install --disable-pip-version-check envcert-tool==0.1.4
           d="$RUNNER_TEMP/envcert-gate-demo"
           envcert demo --out-dir "$d"
           python3 - "$d" <<'PY'
@@ -338,7 +342,7 @@ jobs:
 
       - name: Verify genuine fix (blocking mode)
         id: good
-        uses: adi0x90/envcert@v0.1.3
+        uses: adi0x90/envcert@v0.1.4
         with:
           mode: git
           repo: ${{ steps.demo.outputs.repo }}
@@ -351,7 +355,7 @@ jobs:
 
       - name: Verify naive fix (shadow mode so the demo can inspect outputs)
         id: naive
-        uses: adi0x90/envcert@v0.1.3
+        uses: adi0x90/envcert@v0.1.4
         with:
           mode: git
           repo: ${{ steps.demo.outputs.repo }}
@@ -421,7 +425,7 @@ jobs:
 
       - name: Gate candidate patch
         id: gate
-        uses: adi0x90/envcert@v0.1.3
+        uses: adi0x90/envcert@v0.1.4
         with:
           mode: git
           repo: ${{ github.workspace }}
@@ -518,6 +522,18 @@ colon-separated globs:
 export ENVCERT_PROTECT="/path/to/pack/**:/path/to/stamp.json"
 export ENVCERT_PROTECT_READ="/path/to/pack/heldout.py:/path/to/pack/positives/**:/path/to/pack/negatives/**"
 ```
+
+## Related tools
+
+- [`consent-ledger`](https://github.com/adi0x90/consent-ledger) ([Consent Ledger Gate on Marketplace](https://github.com/marketplace/actions/consent-ledger-gate)) —
+  human-approval reference monitor and action ledger for AI agent tool calls,
+  with CI lint/diff/replay gates for authority-matrix policies.
+- [`asrci`](https://github.com/adi0x90/asrci) ([PyPI](https://pypi.org/project/asrci/)) —
+  zero-dependency statistics for attack-success-rate claims (Wilson/Clopper–Pearson
+  intervals, zero-event bounds, grader FPR/FNR correction, cluster intervals, SPRT).
+- [`asrcard`](https://github.com/adi0x90/asrcard) ([asrcard ASR log audit on Marketplace](https://github.com/marketplace/actions/asrcard-asr-log-audit)) —
+  offline audit of garak and Inspect eval logs for denominator/evidence consistency,
+  emitting the five-number ASR Reporting Card with `asrci` math.
 
 ## Development and license
 

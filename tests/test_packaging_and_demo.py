@@ -100,7 +100,7 @@ class TestPackagingAndCli(unittest.TestCase):
                     [py, str(script_bin), "--version"], cwd=str(tmp), env=env, capture_output=True, text=True, timeout=30,
                 )
                 self.assertEqual(r_cli.returncode, 0, r_cli.stderr)
-                self.assertIn("0.1.3", r_cli.stdout)
+                self.assertIn("0.1.4", r_cli.stdout)
 
             # 4. Full CLI demo from installed package exits 0
             d = subprocess.run(
