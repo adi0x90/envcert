@@ -67,10 +67,10 @@ PYTHONPATH=src python3.12 -P -m envcert dashboard --sample demo-output/pr-review
 ```
 
 **Sample workspace → sample/shipping → #73 → Variants** shows the missed $49
-boundary. Expand a variant to compare each test with its patch result. Switch
-between the initial measurement and replay using **Review history**. The suggested
-test came from a fixture. Docker executed both runs. Sample records stay out of
-**All repositories**.
+boundary. Expand a variant to compare each test with its patch result. Use the
+dropdown beside the clock above the counts to switch between the initial
+measurement and the replay. The suggested test came from a fixture. Docker
+executed both runs. Sample records stay out of **All repositories**.
 
 ## Connect and inspect
 

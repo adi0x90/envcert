@@ -321,7 +321,10 @@ function clearCommands() {
   commandSearch.oninput = commandSearch.onkeydown = null;
   commandSearch.removeAttribute("aria-activedescendant");
 }
-palette.onclose = clearCommands;
+palette.onclose = () => {
+  // A queued close event can arrive after the user has reopened Commands.
+  if (!palette.open) clearCommands();
+};
 $("commands").onclick = commands;
 $("close-palette").onclick = () => palette.close();
 document.addEventListener("keydown", event => {
