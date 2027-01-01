@@ -25,6 +25,16 @@ and shows the $49 case that catches it.
 
 Requires Python 3.11–3.13 on macOS or Linux. No third-party runtime dependencies.
 
+From PyPI (the distribution package is `envcert-tool`; the CLI command is `envcert`):
+
+```sh
+python3.12 -m pip install envcert-tool
+# or run once without installing (with uv):
+uvx --from envcert-tool envcert --version
+```
+
+Or install from a source checkout:
+
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install .
