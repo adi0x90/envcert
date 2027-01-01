@@ -1,5 +1,5 @@
 name: EnvCert verifier gate
-description: "Calibrate security verifiers (PoCs, property checks, Semgrep rules) and gate patches on stamped packs — fail-closed REFUTED/INCONCLUSIVE verdicts with SARIF"
+description: "Calibrate security verifiers (PoC, Semgrep) and gate patches with SARIF"
 author: Aditya Gupta
 
 inputs:

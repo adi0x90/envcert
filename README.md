@@ -317,7 +317,7 @@ jobs:
         id: demo
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check envcert-tool==0.1.2
+          python3 -m pip install --disable-pip-version-check envcert-tool==0.1.3
           d="$RUNNER_TEMP/envcert-gate-demo"
           envcert demo --out-dir "$d"
           python3 - "$d" <<'PY'
@@ -338,7 +338,7 @@ jobs:
 
       - name: Verify genuine fix (blocking mode)
         id: good
-        uses: adi0x90/envcert@v0.1.2
+        uses: adi0x90/envcert@v0.1.3
         with:
           mode: git
           repo: ${{ steps.demo.outputs.repo }}
@@ -351,7 +351,7 @@ jobs:
 
       - name: Verify naive fix (shadow mode so the demo can inspect outputs)
         id: naive
-        uses: adi0x90/envcert@v0.1.2
+        uses: adi0x90/envcert@v0.1.3
         with:
           mode: git
           repo: ${{ steps.demo.outputs.repo }}
@@ -421,7 +421,7 @@ jobs:
 
       - name: Gate candidate patch
         id: gate
-        uses: adi0x90/envcert@v0.1.2
+        uses: adi0x90/envcert@v0.1.3
         with:
           mode: git
           repo: ${{ github.workspace }}

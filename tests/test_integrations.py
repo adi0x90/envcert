@@ -224,6 +224,9 @@ class TestManifestsAndSkill(unittest.TestCase):
         self.assertIn("scripts/ci_gate.sh", text)
         self.assertIn("block-on-fail", text)
         self.assertIn("name: EnvCert verifier gate", text)
+        desc_line = next(line for line in text.splitlines() if line.startswith("description:"))
+        description = desc_line.split(":", 1)[1].strip().strip('"').strip("'")
+        self.assertTrue(0 < len(description) < 125, f"Marketplace requires description < 125 chars, got {len(description)}")
         self.assertIn("id: gate", text)
         self.assertIn("outputs:", text)
         for out in ("verdict", "raw-exit-code", "exit-code", "report-path", "markdown-path", "sarif-path"):
