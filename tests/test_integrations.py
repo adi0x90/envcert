@@ -223,6 +223,11 @@ class TestManifestsAndSkill(unittest.TestCase):
         self.assertIn("using: \"composite\"", text)
         self.assertIn("scripts/ci_gate.sh", text)
         self.assertIn("block-on-fail", text)
+        self.assertIn("name: EnvCert verifier gate", text)
+        self.assertIn("id: gate", text)
+        self.assertIn("outputs:", text)
+        for out in ("verdict", "raw-exit-code", "exit-code", "report-path", "markdown-path", "sarif-path"):
+            self.assertIn(f"steps.gate.outputs.{out}", text)
         self.assertTrue(CI_GATE_SH.is_file())
 
 
@@ -271,47 +276,191 @@ class TestSemgrepWrapperAndCiScript(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def _ci_gate_fixture(self, tmp: Path) -> dict[str, str]:
+        bin_dir = tmp / "bin"
+        bin_dir.mkdir()
+        pack_dir = tmp / "pack"
+        pack_dir.mkdir()
+        stamp_file = tmp / "s.json"
+        stamp_file.write_text("{}", encoding="utf-8")
+        stub = bin_dir / "envcert"
+        stub.write_text(
+            '#!/usr/bin/env bash\n'
+            'if [ -n "${STUB_ARGS_FILE:-}" ]; then printf "%s\\n" "$@" > "$STUB_ARGS_FILE"; fi\n'
+            'out=""\n'
+            'while [ $# -gt 0 ]; do\n'
+            '  if [ "$1" = "--markdown" ]; then echo "stub summary" > "$2"; shift 2; continue; fi\n'
+            '  if [ "$1" = "--out" ]; then out="$2"; shift 2; continue; fi\n'
+            '  shift\n'
+            'done\n'
+            'if [ -n "${STUB_JSON_VERDICT:-}" ] && [ -n "$out" ]; then\n'
+            '  printf "{\\"verdict\\": \\"%s\\"}\\n" "$STUB_JSON_VERDICT" > "$out"\n'
+            'fi\n'
+            'if [ -n "${STUB_JSON_CALIBRATED:-}" ] && [ -n "$out" ]; then\n'
+            '  printf "{\\"calibrated\\": %s}\\n" "$STUB_JSON_CALIBRATED" > "$out"\n'
+            'fi\n'
+            'exit ${STUB_RC:-0}\n'
+        )
+        stub.chmod(0o755)
+        return {
+            "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
+            "INPUT_MODE": "verify",
+            "INPUT_PACK": str(pack_dir),
+            "INPUT_STAMP": str(stamp_file),
+            "INPUT_WORKSPACE": str(tmp),
+            "INPUT_RUNNER": "local",
+            "INPUT_OUT": str(tmp / "rep.json"),
+            "INPUT_SARIF_FILE": str(tmp / "rep.sarif"),
+            "STUB_ARGS_FILE": str(tmp / "args.txt"),
+        }
+
+    def _run_ci_gate(self, tmp: Path, base: dict[str, str], overrides: dict[str, str] | None = None):
+        summary_file = tmp / "summary.md"
+        out_file = tmp / "github-output.txt"
+        args_file = Path(base["STUB_ARGS_FILE"])
+        env = {
+            **os.environ,
+            "GITHUB_STEP_SUMMARY": str(summary_file),
+            "GITHUB_OUTPUT": str(out_file),
+            **base,
+        }
+        for key, value in (overrides or {}).items():
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = value
+        summary_file.write_text("", encoding="utf-8")
+        out_file.write_text("", encoding="utf-8")
+        args_file.unlink(missing_ok=True)
+        p = subprocess.run(["bash", str(CI_GATE_SH)], capture_output=True, text=True, env=env, cwd=str(tmp))
+        kv = {}
+        for line in out_file.read_text(encoding="utf-8").splitlines():
+            if "=" in line:
+                key, value = line.split("=", 1)
+                kv[key] = value
+        args = args_file.read_text(encoding="utf-8").splitlines() if args_file.exists() else []
+        return p.returncode, summary_file.read_text(encoding="utf-8"), kv, args, p.stderr
+
     def test_ci_gate_script_advisory_default_vs_blocking(self) -> None:
         tmp = Path(tempfile.mkdtemp(prefix="envcert-cigate-"))
         try:
-            bin_dir = tmp / "bin"
-            bin_dir.mkdir()
-            stub = bin_dir / "envcert"
-            stub.write_text(
-                '#!/usr/bin/env bash\n'
-                '# Find --markdown argument and touch it\n'
-                'while [ $# -gt 0 ]; do\n'
-                '  if [ "$1" = "--markdown" ]; then echo "stub summary" > "$2"; shift 2; continue; fi\n'
-                '  shift\n'
-                'done\n'
-                'exit ${STUB_RC:-0}\n'
-            )
-            stub.chmod(0o755)
-            summary_file = tmp / "summary.md"
-
-            def run_gate(stub_rc: str, block: str):
-                env = {
-                    **os.environ,
-                    "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
-                    "INPUT_MODE": "verify", "INPUT_PACK": str(tmp), "INPUT_STAMP": str(tmp / "s.json"),
-                    "INPUT_WORKSPACE": str(tmp), "INPUT_RUNNER": "local",
-                    "INPUT_BLOCK_ON_FAIL": block, "GITHUB_STEP_SUMMARY": str(summary_file),
-                    "STUB_RC": stub_rc, "INPUT_OUT": str(tmp / "rep.json"),
-                }
-                summary_file.write_text("")
-                p = subprocess.run(["bash", str(CI_GATE_SH)], capture_output=True, text=True, env=env, cwd=str(tmp))
-                return p.returncode, summary_file.read_text()
-
-            rc_adv, txt_adv = run_gate("1", "false")
+            base = self._ci_gate_fixture(tmp)
+            rc_adv, txt_adv, kv_adv, _, _ = self._run_ci_gate(tmp, base, {"STUB_RC": "1", "INPUT_BLOCK_ON_FAIL": "false"})
             self.assertEqual(rc_adv, 0)
             self.assertIn("Raw envcert exit code: 1", txt_adv)
+            self.assertEqual(kv_adv["raw-exit-code"], "1")
+            self.assertEqual(kv_adv["exit-code"], "0")
+            self.assertEqual(kv_adv["verdict"], "REFUTED")
 
-            rc_block, _ = run_gate("1", "true")
+            rc_block, _, kv_block, _, _ = self._run_ci_gate(tmp, base, {"STUB_RC": "1", "INPUT_BLOCK_ON_FAIL": "true"})
             self.assertEqual(rc_block, 1)
-            rc_unk, _ = run_gate("2", "true")
+            self.assertEqual(kv_block["exit-code"], "1")
+            rc_unk, _, kv_unk, _, _ = self._run_ci_gate(tmp, base, {"STUB_RC": "2", "INPUT_BLOCK_ON_FAIL": "true"})
             self.assertEqual(rc_unk, 2)
-            rc_ok, _ = run_gate("0", "true")
+            self.assertEqual(kv_unk["verdict"], "INCONCLUSIVE")
+            rc_ok, _, kv_ok, _, _ = self._run_ci_gate(tmp, base, {"STUB_RC": "0", "INPUT_BLOCK_ON_FAIL": "true"})
             self.assertEqual(rc_ok, 0)
+            self.assertEqual(kv_ok["verdict"], "VERIFIED")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_ci_gate_script_outputs_and_mode_aliases(self) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="envcert-cigate-out-"))
+        try:
+            base = self._ci_gate_fixture(tmp)
+
+            for mode in ("git", "verify-git"):
+                rc, _, kv, args, err = self._run_ci_gate(tmp, base, {
+                    "INPUT_MODE": mode, "INPUT_BASE": "abc123", "STUB_RC": "0", "STUB_JSON_VERDICT": "VERIFIED",
+                })
+                self.assertEqual(rc, 0, err)
+                self.assertIn("--repo", args)
+                self.assertIn("--base", args)
+                self.assertNotIn("--workspace", args)
+                self.assertEqual(kv["verdict"], "VERIFIED")
+
+            for mode in ("verify", "verify-workspace"):
+                rc, _, _, args, err = self._run_ci_gate(tmp, base, {"INPUT_MODE": mode, "STUB_RC": "0"})
+                self.assertEqual(rc, 0, err)
+                self.assertIn("--workspace", args)
+                self.assertNotIn("--repo", args)
+
+            rc, _, kv_cal, args_cal, err = self._run_ci_gate(tmp, base, {
+                "INPUT_MODE": "audit", "INPUT_RUNNER": "docker", "STUB_RC": "0", "STUB_JSON_CALIBRATED": "true",
+            })
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(args_cal[0], "audit")
+            self.assertIn("--runner", args_cal)
+            self.assertIn("docker", args_cal)
+            self.assertIn("--workspace", args_cal)
+            self.assertEqual(args_cal[args_cal.index("--workspace") + 1], base["INPUT_WORKSPACE"])
+            self.assertEqual(kv_cal["verdict"], "CALIBRATED")
+
+            rc, _, kv_uncal, _, err = self._run_ci_gate(tmp, base, {
+                "INPUT_MODE": "audit", "STUB_RC": "2", "STUB_JSON_CALIBRATED": "false",
+            })
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(kv_uncal["verdict"], "NOT_CALIBRATED")
+            self.assertEqual(kv_uncal["raw-exit-code"], "2")
+            self.assertEqual(kv_uncal["exit-code"], "0")
+            rc, _, kv_uncal_block, _, err = self._run_ci_gate(tmp, base, {
+                "INPUT_MODE": "audit", "INPUT_BLOCK_ON_FAIL": "true",
+                "STUB_RC": "2", "STUB_JSON_CALIBRATED": "false",
+            })
+            self.assertEqual(rc, 2, err)
+            self.assertEqual(kv_uncal_block["verdict"], "NOT_CALIBRATED")
+            self.assertEqual(kv_uncal_block["exit-code"], "2")
+
+            # Advisory verify does not require a stamp file.
+            rc, _, _, _, err = self._run_ci_gate(tmp, base, {
+                "INPUT_STAMP": "", "INPUT_ADVISORY": "true", "STUB_RC": "0",
+            })
+            self.assertEqual(rc, 0, err)
+
+            # Relative report paths are emitted as absolute paths matching what was written.
+            rc, _, kv_rel, _, err = self._run_ci_gate(tmp, base, {
+                "INPUT_OUT": "nested/out.json", "INPUT_SARIF_FILE": "nested/out.sarif",
+                "STUB_RC": "0", "STUB_JSON_VERDICT": "VERIFIED",
+            })
+            self.assertEqual(rc, 0, err)
+            self.assertEqual(kv_rel["report-path"], str((tmp / "nested" / "out.json").resolve()))
+            self.assertEqual(kv_rel["markdown-path"], str((tmp / "nested" / "out.md").resolve()))
+            self.assertEqual(kv_rel["sarif-path"], str((tmp / "nested" / "out.sarif").resolve()))
+            self.assertTrue(Path(kv_rel["report-path"]).is_file())
+            self.assertTrue(Path(kv_rel["markdown-path"]).is_file())
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_ci_gate_script_config_errors_fail_closed(self) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="envcert-cigate-err-"))
+        try:
+            base = self._ci_gate_fixture(tmp)
+            bad_cases = [
+                {"INPUT_PACK": ""},
+                {"INPUT_PACK": str(tmp / "missing-pack")},
+                {"INPUT_STAMP": ""},
+                {"INPUT_STAMP": str(tmp / "missing.json")},
+                {"INPUT_MODE": "gti"},
+                {"INPUT_BLOCK_ON_FAIL": "yes"},
+                {"INPUT_BLOCK_ON_FAIL": "True"},
+                {"INPUT_ADVISORY": "sometimes"},
+                {"INPUT_UPLOAD_SARIF": "1"},
+                {"INPUT_RUNNER": "dockerish"},
+                {"INPUT_MODE": "git", "INPUT_BASE": ""},
+                {"INPUT_MODE": "verify-workspace", "INPUT_WORKSPACE": str(tmp / "no-ws")},
+            ]
+            for overrides in bad_cases:
+                env_over = {"INPUT_BLOCK_ON_FAIL": "false", "STUB_RC": "0"}
+                env_over.update(overrides)
+                rc, summary, kv, args, stderr = self._run_ci_gate(tmp, base, env_over)
+                with self.subTest(overrides=overrides):
+                    self.assertEqual(rc, 2, f"expected fail-closed exit 2, stderr={stderr}")
+                    self.assertEqual(args, [], "envcert stub must not run on configuration errors")
+                    self.assertEqual(kv["verdict"], "INCONCLUSIVE")
+                    self.assertEqual(kv["raw-exit-code"], "2")
+                    self.assertEqual(kv["exit-code"], "2")
+                    self.assertIn("configuration error", summary.lower())
+                    self.assertIn("envcert CI:", stderr)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
