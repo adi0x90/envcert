@@ -1,35 +1,29 @@
 # EnvCert
 
-**Which bugs would still pass your tests?** EnvCert runs the same Python
-tests against the merge base, the proposed patch and small variations of the
-patch. The dashboard shows which changes the tests catch and where to add
-a regression test.
+**Find the bugs your tests would still let through.** EnvCert runs a PR's Python
+tests against the merge base, the patch, and small mutations of the changed code.
+Any mutation the suite still accepts shows up in the dashboard with a diff, an
+input that separates it from the patch, and an optional regression test.
 
-In this example, all three tests pass on the patch. They also pass when free
-shipping starts a dollar early. The **Variants** tab shows how a $49 order
-exposes the difference.
+In this PR, all three tests pass on the patch. They also pass if free shipping
+starts at $49 instead of $50. The **Variants** tab surfaces the missed boundary
+and shows the $49 case that catches it.
 
 ![EnvCert showing the missed change from 50 to 49, the different results for a $49 order and the test that caught it on rerun](docs/screenshots/missed-variant.png)
 
-[Run the shipping example](docs/GETTING-STARTED.md#see-a-missing-test-in-the-dashboard) · [Explore the dashboard](#inside-a-review) · [Install](#install)
+[Run the shipping example](docs/GETTING-STARTED.md#see-a-missing-test-in-the-dashboard) · [Inside a review](#inside-a-review) · [Install](#install)
 
 | Goal | Start here | What you get |
 | --- | --- | --- |
-| Review a Python PR | [Dashboard](docs/DASHBOARD.md) | Advisory results per test and variant. No test pack required. |
-| Automate selected reviews | [GitHub Actions](docs/PR-REVIEW.md) | Label or size rules, job summary and downloadable reports. |
-| Evaluate a verifier and enforce a policy | [Calibration and verification](#commands-and-exit-codes) | An audit of known controls, a stamp for a calibrated verifier and a separate patch verdict. |
+| Review Python PRs locally | [Dashboard](docs/DASHBOARD.md) | Per-test and per-variant results for any PR. No pack required. |
+| Run on selected PRs in CI | [GitHub Actions](docs/PR-REVIEW.md) | Label or diff-size selection, job summary, and HTML/JSON reports. |
+| Calibrate a security verifier and gate patches | [Verifier calibration & gate](#verifier-calibration-and-patch-gate) | Kill-rate audit against controls, drift-bound stamp, and fail-closed `verify` gate. |
 
-[Project profiles](docs/PYTHON-PROJECTS.md) · [Supported configurations](docs/RELEASE.md) · [Security](SECURITY.md)
-
-This is a local-first preview for a trusted operator. Test suggestions need
-human review. [Independent human assessment](docs/ASSESSMENT.md) is pending.
+[Project profiles](docs/PYTHON-PROJECTS.md) · [Release guide](docs/RELEASE.md) · [Security](SECURITY.md)
 
 ## Install
 
-Use a trusted source checkout and Python 3.11–3.13 on macOS or Linux. The
-distribution is `envcert-tool`. It installs the `envcert` command. Building
-requires setuptools and may download build tools. The CLI has no third-party
-Python runtime dependencies.
+Requires Python 3.11–3.13 on macOS or Linux. No third-party runtime dependencies.
 
 ```sh
 python3.12 -m venv .venv
@@ -38,36 +32,37 @@ python3.12 -m venv .venv
 .venv/bin/envcert dashboard
 ```
 
-To run from source without installing, use
-`PYTHONPATH=src python3.12 -P -m envcert dashboard`.
+Or run straight from a checkout:
+
+```sh
+PYTHONPATH=src python3.12 -P -m envcert dashboard
+```
 
 ## Inside a review
 
-The screenshots follow **sample/shipping #73** in an isolated demo workspace.
-Docker ran the tests and variants. The example uses a recorded suggestion
-so you can reproduce it without a model key.
+These screenshots follow **sample/shipping #73**, a PR that raises the free
+shipping threshold from $45 to $50. Docker runs the tests and variants; the
+suggested test comes from a fixture so you can run the example without an API key.
 
-### Compare the same tests on both revisions
+### Compare the same tests on base and patch
 
-The PR raises the free shipping threshold from $45 to $50. The test for the
-old cutoff fails on the base and passes on the patch. The other two tests
-pass on both. None checks the last dollar below the new cutoff.
+The test for the old $45 cutoff fails on base and passes on the patch. The other
+two tests pass on both. None checks $49.
 
 ![PR tests showing three passes on the patch and a failure at the old cutoff on the base](docs/screenshots/pr-tests.png)
 
-### Check the suggested test against the missed variant
+### Check a suggested test against the missed variant
 
-The policy says a $49 order still pays for shipping. The proposed assertion
-passes on the patch and fails on the variant, so it catches the change.
-The original review still shows the miss.
+An assertion that charges shipping at $49 passes on the patch and fails on the
+$49-cutoff variant, closing the gap.
 
 ![Suggested Python assertion for a $49 order, with separate base, patch and variant results](docs/screenshots/suggested-test.png)
 
 <details>
-<summary>Jump to a review with the command palette</summary>
+<summary>Jump to any PR with the command palette</summary>
 
-Press **⌘ K** on macOS or **Ctrl K** elsewhere. Search by repository, PR
-title or number. Use the arrow keys to select a result and Enter to open it.
+Press **⌘ K** on macOS or **Ctrl K** elsewhere to search repositories, PRs, and
+review actions.
 
 ![Searching for shipping in Commands with the sample pull request selected](docs/screenshots/commands.png)
 
@@ -75,100 +70,92 @@ title or number. Use the arrow keys to select a result and Enter to open it.
 
 ## PR dashboard
 
-Open the printed loopback URL. In an interactive terminal, startup also
-prints a one-time code valid for five minutes. Enter it in the browser tab
-you want to use and choose **Unlock dashboard**. For a new code, run
-`envcert dashboard pair` in another terminal with the same workspace settings.
-Use `envcert dashboard pair --viewer` to inspect saved results without GitHub
-operations. Add `--repository owner/repo` to restrict that viewer to one connected
-repository. To invalidate active sessions and unused codes for a workspace,
-run `envcert dashboard revoke` with that workspace's settings.
+`envcert dashboard` starts a local server on loopback and prints a one-time
+pairing code in interactive terminals. Paste it into the browser to unlock the
+workspace.
 
-If you installed into `.venv`, use `.venv/bin/envcert` in place of `envcert`
-throughout this guide. Start a separate local database with
-`envcert dashboard --workspace example --port 0`. Include `--workspace example`
-on pairing and revocation commands for that database. Keep the dashboard on
-a trusted local machine.
-See [access and storage](docs/DASHBOARD.md).
+- Need another code or a read-only session? Run `envcert dashboard pair`,
+  `envcert dashboard pair --viewer`, or add `--repository owner/repo`.
+- Revoke active sessions and unused codes with `envcert dashboard revoke`.
+- Keep separate databases with `--workspace <name> --port 0` (pass the same
+  `--workspace` flag to `pair` and `revoke`).
 
-1. With Git, Docker and a signed-in GitHub CLI, **Connect repository** and
-   **Sync GitHub**. A local connection leaves GitHub settings untouched.
-2. Choose a merged or closed PR and **Run EnvCert**. Check the original test
-   outcomes and expand a missed variant. A miss deserves investigation.
-   Some variants behave identically for all valid inputs.
+Typical workflow (with Git, Docker, and `gh` signed in):
+
+1. **Connect** a repository and **Sync** recent PRs.
+2. Open a merged or closed PR and click **Run EnvCert**. Inspect the test table
+   and expand any missed variant to see its diff and witness input.
 3. Optionally [configure OMP](docs/DASHBOARD.md#generate-tests-for-missed-variants)
-   to suggest tests. A local model or Kimi through OpenRouter can generate
-   assertions for missed variants. Read the data-sharing and cost details first.
-4. Review each expected value against the specification. For a private repository,
-   select passing dashboard-generated tests and **Preview PR**. EnvCert reruns
-   the selected module on the current default branch. A separate confirmation
-   opens a [test PR](docs/DASHBOARD.md#open-a-pr-with-selected-tests) for human review.
+   (a local model or OpenRouter) to generate assertions for missed variants.
+4. Select passing generated tests and click **Preview PR** to rerun them against
+   the current default branch and open a [test PR](docs/DASHBOARD.md#open-a-pr-with-selected-tests).
 
-## Selective PR test review
+See [docs/DASHBOARD.md](docs/DASHBOARD.md) for access controls, Docker images,
+and project profiles.
 
-In a private repository, open **GitHub Actions setup** to propose a
-self-contained installation PR. Review the changes and complete the usual
-branch checks. Apply the saved rules to enable reviews on future events.
-A matching PR or linked issue label (default `envcert`) selects the PR.
-An optional minimum changed-line threshold provides another way to qualify.
-The [workflow guide](docs/PR-REVIEW.md) explains eligibility and reporting.
+## GitHub Actions
 
-Sync after a run to import its evidence. A successful selector can skip
-review entirely. Check the measured revision and individual results. Hosted
-generation needs a separate opt-in. Advisory reviews never issue stamps.
+For private repositories, open **GitHub Actions** in repository settings to
+generate a self-contained setup PR. Once merged, apply your selection rules:
+EnvCert runs on PRs matching a label (default `envcert`) or exceeding an optional
+minimum changed-lines threshold.
 
-## Offline gate demo
+Click **Sync** in the dashboard after a workflow run to import its artifacts.
+See [docs/PR-REVIEW.md](docs/PR-REVIEW.md) for workflow triggers, variables, and
+optional hosted OMP setup.
 
-From a trusted checkout, run the self-checking gate example with Git
-and Python. It requires no GitHub account, model or keys. Use a new
-output directory for each run.
+## Verifier calibration and patch gate
+
+Beyond PR test reviews, EnvCert can audit whether a security test suite, PoC
+script, or Semgrep rule actually catches bypasses, issue a drift-bound stamp,
+and gate patches against it.
+
+### Try the offline gate demo
+
+Needs only Git and Python (no Docker, GitHub account, or API key):
 
 ```sh
 demo_dir="$(mktemp -d)"
 PYTHONPATH=src python3.12 -P -m envcert demo --out-dir "$demo_dir/gate"
 ```
 
-The demo builds a temporary Git repository with a sample token parser and a weak test.
+The demo creates a temporary repository with a token parser and runs eight checks:
 
-| Step | What runs | Expected outcome |
-|---|---|---|
-| 1 | `audit` on the weak PoC script | Exit `2`, `calibrated=false` (bypass patches pass the PoC script) |
-| 2 | `stamp` on that weak audit | Exit `2`, `level=NOT_CERTIFIED` |
-| 3 | `audit` on the property verifier | Exit `0`, `calibrated=true`, 0 false rejects on valid controls |
-| 4 | `stamp` on that audit | Exit `0`, `level=verifier_calibrated` |
-| 5 | `verify` on a genuine fix commit | Exit `0`, `VERIFIED` |
-| 6 | `verify` on a naive fix that **passes the weak PoC script** | PoC exits `0`, weak audit `HOLDS`, but gate exits `1` (`REFUTED`) |
-| 7 | `verify` on a patch that weakens `tests/` to pass | Exit `1`, `REFUTED`, frozen base tests restored, tamper flagged |
-| 8 | `verify` with an edited `stamp.json` | Exit `2`, `INCONCLUSIVE`, zero candidate checks run |
+| Step | Command | Result |
+| --- | --- | --- |
+| 1 | `audit` on a weak PoC script | Exit `2`, `calibrated=false` (bypasses slip past the PoC) |
+| 2 | `stamp` on the weak audit | Exit `2`, `level=NOT_CERTIFIED` |
+| 3 | `audit` on the property verifier | Exit `0`, `calibrated=true`, 0 false rejects |
+| 4 | `stamp` on the passing audit | Exit `0`, `level=verifier_calibrated` |
+| 5 | `verify` on a genuine fix | Exit `0`, `VERIFIED` |
+| 6 | `verify` on a naive fix that passes the weak PoC | Exit `1`, `REFUTED` |
+| 7 | `verify` on a patch that weakens `tests/` | Exit `1`, `REFUTED` (frozen base tests restored, tamper flagged) |
+| 8 | `verify` with an edited `stamp.json` | Exit `2`, `INCONCLUSIVE` (no candidate checks run) |
 
-The example also verifies an alternate valid fix. Inspect
-`$demo_dir/gate/demo-summary.json`, the audit, stamps, verdicts and logs.
+Full outputs land in `$demo_dir/gate/demo-summary.json`.
 
-## Commands and exit codes
+### Commands and exit codes
 
 | Command | Exit `0` | Exit `1` | Exit `2` |
-|---|---|---|---|
-| `envcert audit` | Verifier calibrated under policy | *(not used)* | Not calibrated, pack integrity failure, or invalid input |
-| `envcert stamp` | Stamp issued (`level="verifier_calibrated"`) | *(not used)* | Refused (`level="NOT_CERTIFIED"` written to `--out`) |
-| `envcert verify` | `VERIFIED` (all required checks `HOLDS`) | `REFUTED` (a required check `VIOLATED`, including frozen-path tamper) | `INCONCLUSIVE` (stamp invalid/drift/expired, `UNKNOWN` result, containment unavailable, patch failed to apply, bad input) |
-| `envcert demo` | Self-check passed all steps | Self-check mismatch | Setup/CLI error |
+| --- | --- | --- | --- |
+| `envcert audit` | Calibrated under policy | — | Not calibrated, pack integrity failure, or bad input |
+| `envcert stamp` | Stamp issued (`verifier_calibrated`) | — | Refused (`NOT_CERTIFIED` written to `--out`) |
+| `envcert verify` | `VERIFIED` (all checks `HOLDS`) | `REFUTED` (check `VIOLATED` or frozen-path edit) | `INCONCLUSIVE` (stamp drift/expiry, `UNKNOWN`, containment error, bad input) |
+| `envcert demo` | All self-checks passed | Self-check mismatch | Setup or CLI error |
 
-The table covers the gate. `envcert review` is advisory. Inspect
-`review.json` for selection, execution errors and missing evidence even if
-the command exited successfully. A gate verdict covers only the checks and
-policy that ran. Use a trusted pack and supply a base for frozen-test comparison.
+`envcert review` is advisory and writes detailed status to `review.json`.
 
 ### `audit`
 
-Audit a verifier command. By convention, exit code `0` of the verifier command means "candidate accepted" (`HOLDS`).
+Audit a verifier command where exit `0` means "candidate accepted" (`HOLDS`):
 
-```bash
-# Pack mode (uses pack.json target_file, function, policy, positives, negatives, heldout_cmd)
+```sh
+# Pack mode (reads target_file, function, policy, positives, negatives, heldout_cmd from pack.json)
 envcert audit --pack ./my-pack --workspace ./repo \
   --cmd "python3 tests/test_security.py" \
   --out audit.json --sarif audit.sarif --markdown audit.md
 
-# Explicit mode without a pack directory
+# Ad-hoc mode without a pack
 envcert audit --workspace ./repo --file src/auth.py --func verify_token \
   --cmd "pytest tests/security -q" \
   --reference-file /path/to/reference_auth.py \
@@ -176,128 +163,89 @@ envcert audit --workspace ./repo --file src/auth.py --func verify_token \
   --max-mutants 40 --jobs 4 --out audit.json
 ```
 
-| Option | Effect |
+| Option | Purpose |
 | --- | --- |
-| `--positives`, `--negatives` | Supply files, directories of Python files or globs. Each control replaces the entire target file in a temporary workspace. |
-| `--reference-file` | Provide the expected implementation for mutation. The default is the pack's `reference.py` when present or the current target file. |
-| `--heldout-cmd`, `--seeds` | Run a second verifier with `ENVCERT_SEED`. A violation refutes the property. An unknown result without a violation leaves it unresolved. |
-| `--jobs N` | Evaluate candidates concurrently while preserving result order. |
-| `--max-mutants 0` | Use explicit positive and negative controls only, including for non-Python targets. |
-| `--min-kill-rate`, `--min-coverage`, `--min-bad`, `--min-valid` | Set minimums for an ad hoc audit or tighten an existing pack policy. |
+| `--positives`, `--negatives` | Control files, directories, or globs. Each replaces the target file in a temporary workspace. |
+| `--reference-file` | Implementation to mutate (defaults to pack `reference.py` or the current target file). |
+| `--heldout-cmd`, `--seeds` | Run a second verifier with `ENVCERT_SEED`. Any violation refutes the candidate. |
+| `--jobs N` | Run candidate checks in parallel while keeping result order. |
+| `--max-mutants 0` | Skip Python AST mutation and use explicit controls only (works for non-Python targets). |
+| `--min-kill-rate`, `--min-coverage`, `--min-bad`, `--min-valid` | Set policy minimums or tighten a pack's minimums. |
 
-The verifier starts with a limited environment, including an isolated
-`HOME` and temporary directory. Local processes retain the host account's
-filesystem and network access. Keep secrets out of workspaces, images and
-packs. Use only trusted code with the default local runner.
+Verifier commands can use `{workspace}`, `{pack}`, and `{python}` placeholders
+(expanded to `/work`, `/pack`, and `python3` inside Docker).
 
-In verifier commands, `{workspace}` and `{pack}` expand to the staged workspace
-and pack paths. In Docker these are `/work` and `/pack`. The `{python}` placeholder
-selects the interpreter running EnvCert locally and `python3` in Docker.
-Keep packs and control files outside candidate workspaces.
+#### Verifier exit code mapping
 
-### Verifier exit code mapping
+Override the rejection exit code via `violated_exit_codes` in `pack.json`.
 
-Set `violated_exit_codes` in `pack.json` to change the default rejection code of 1.
-
-| Verifier exit | envcert verdict | Meaning |
-|---|---|---|
-| `0` | `HOLDS` | Verifier accepted the candidate |
-| `1` (or in `violated_exit_codes`) | `VIOLATED` | Verifier rejected the candidate (Python assert failure, pytest test failure, `semgrep --error` finding) |
-| Anything else (`2`, `126`, `127`, ...) | `UNKNOWN` | Runner / usage / collection / syntax-of-rule error, **not** a candidate rejection |
-
-A missing command or collection failure cannot demonstrate that a test
-caught a bug. The default minimum decisive coverage is 0.95. A verifier
-that always returns `UNKNOWN` cannot calibrate.
+| Verifier exit | Verdict | Meaning |
+| --- | --- | --- |
+| `0` | `HOLDS` | Candidate accepted |
+| `1` (or in `violated_exit_codes`) | `VIOLATED` | Candidate rejected (assertion failure, test failure, `semgrep --error`) |
+| Anything else (`2`, `126`, `127`, timeout) | `UNKNOWN` | Runner, syntax, or collection error — never counted as a kill |
 
 ### `stamp`
 
-```bash
+```sh
 envcert stamp --audit audit.json --pack ./my-pack --out stamp.json --ttl-hours 720
 ```
 
-- A stamp requires a calibrated audit, an unchanged pack and a matching
-  policy. EnvCert checks the audit hash and recomputes calibration from
-  the recorded outcomes before issuing `verifier_calibrated`.
-- A stamp binds the pack contents, policy, commands, target, verdict mapping,
-  seeds, timeout, runner, image and expiry. See [the specification](SPEC.md)
-  for field definitions.
-- For authenticated stamps, provide `ENVCERT_SIGNING_KEY` to trusted stamping
-  and verification processes. Use `--require-hmac` on `verify` to reject
-  unsigned stamps. Keep the key out of candidate processes and checkouts.
-- Store audit and stamp files outside the pack. An unkeyed checksum detects
-  drift but anyone able to change the contents can also replace the checksum.
+`stamp` recomputes calibration from the recorded audit matrix and binds the pack
+file hashes, policy, commands, target, seeds, runner, image, and expiry (see
+[SPEC.md](SPEC.md)). Store `audit.json` and `stamp.json` outside the pack
+directory. Set `ENVCERT_SIGNING_KEY` to sign stamps with HMAC-SHA256 and pass
+`--require-hmac` to `verify`.
 
 ### `verify`
 
-Choose Git or directory mode. EnvCert stages a temporary copy for each check.
-Supply the base in either mode so the gate can compare and restore frozen paths.
-
-```bash
-# Git mode: materializes base and head via `git archive`, or applies a diff file onto base
+```sh
+# Git commits
 envcert verify --pack ./my-pack --stamp stamp.json \
   --repo . --base origin/main --head HEAD \
   --out verdict.json --sarif envcert.sarif --markdown verdict.md
 
-# Or verify an unapplied diff file directly against base:
+# Unapplied diff against base
 envcert verify --pack ./my-pack --stamp stamp.json \
   --repo . --base origin/main --patch fix.patch --out verdict.json
 
-# Directory mode (non-git trees)
+# Directory mode (non-git)
 envcert verify --pack ./my-pack --stamp stamp.json \
-  --workspace ./candidate-checkout --base-workspace ./base-checkout \
-  --out verdict.json
+  --workspace ./candidate --base-workspace ./base --out verdict.json
 ```
 
-The report separates three checks.
+`verify` runs three independent checks on staged copies:
 
-1. **Frozen paths.** A change to a protected file refutes the patch. With
-   a base supplied, the gate restores the protected paths from that base
-   before running tests. To allow ordinary test additions elsewhere, narrow
-   `frozen_paths` from its default of `["tests"]` to the specific protected
-   directory when you design the pack.
-2. **Tier 1 verifier.** The stamped command runs on the staged candidate.
-   If both the base and candidate fail, the default verdict for this check
-   is `UNKNOWN`. Only use `--allow-preexisting-failures` after investigating
-   whether the failures are the same.
-3. **Held-out mechanism.** A trusted host grader checks the recorded seeds
-   and stops on the first refuting result. Built-in packs run candidate
-   functions in a child worker. With Docker, this worker mounts the staged
-   candidate read-only and receives inputs without expected answers. The
-   local runner has no container boundary. Keep custom graders trusted.
+1. **Frozen paths.** Edits to protected files (default `["tests"]`) refute the
+   patch, and protected files are restored from base before running tests.
+2. **Tier 1 verifier.** Runs the stamped command on the candidate. If both base
+   and candidate fail, the check returns `UNKNOWN` unless
+   `--allow-preexisting-failures` is set.
+3. **Held-out mechanism.** Runs the pack's seeded checks and stops on the first
+   counterexample. Under `--runner docker`, the candidate mounts read-only in a
+   networkless container while the grader runs on the host.
 
-## Built-in mechanism recipe packs
+### Built-in mechanism recipes
 
-List available recipes and copy one to a new pack directory.
-
-```bash
+```sh
 envcert recipes list
 envcert recipes init jwt-dupkey --out ./my-pack --target-file src/claims_parser.py
 ```
 
-The [built-in recipes](src/envcert/recipes/) each include a reference
-implementation, valid alternatives, negative controls, policy, a deliberately
-weak test and two sets of property checks.
+Each [recipe](src/envcert/recipes/) ships with a reference implementation,
+positive and negative controls, a deliberately weak test, and property checks:
 
 | Recipe | Function | Property |
-|---|---|---|
-| `jwt-dupkey` | `parse_claims(raw)` | Reject duplicate JSON member names at every nesting depth. |
-| `oauth-path-alias` | `is_allowed_path(raw_path, allowed_prefix)` | Normalize paths and enforce segment boundaries. |
-| `tenant-isolation` | `get_claim(claims, claim_id, caller_tenant)` | Require an exact, case-sensitive tenant and ID match. |
-| `bounds-failopen` | `length_ok(raw, cap)` | Require ASCII digits and an inclusive, nonnegative integer limit. |
+| --- | --- | --- |
+| `jwt-dupkey` | `parse_claims(raw)` | Reject duplicate JSON keys at every nesting depth |
+| `oauth-path-alias` | `is_allowed_path(raw_path, allowed_prefix)` | Normalize paths and enforce segment boundaries |
+| `tenant-isolation` | `get_claim(claims, claim_id, caller_tenant)` | Require exact, case-sensitive tenant and ID match |
+| `bounds-failopen` | `length_ok(raw, cap)` | Require ASCII digits and an inclusive nonnegative cap |
 
-### Adapting to your repository
-
-Choose a recipe only if the contract matches your application. Use
-`recipes init --target-file ... --function ...` to point it at your
-module. Supply your own `--cmd` during `audit`. Inspect `kill_rate` and
-`false_rejects` to see how often the tests reject bad and good controls.
-When a second verifier runs, `false_accept_given_t1_pass` shows how often
-it rejects candidates accepted by the first verifier.
-
-For targets outside Python, disable AST mutation with `--max-mutants 0`.
-Provide positive and negative controls explicitly. For example, to audit a
-Semgrep rule, place [the wrapper](examples/semgrep_verifier.py) and your
-rules in the trusted example workspace. Install Semgrep in the runner.
+Point a recipe at your own module with `--target-file` and `--function`, then
+audit your verifier with `--cmd`. For non-Python targets (such as Semgrep rules
+via [examples/semgrep_verifier.py](examples/semgrep_verifier.py)), pass
+`--max-mutants 0` with explicit controls:
 
 ```sh
 envcert audit --workspace ./repo --file app/parser.py --func parse_claims \
@@ -306,41 +254,26 @@ envcert audit --workspace ./repo --file app/parser.py --func parse_claims \
   --min-kill-rate 0.5 --min-bad 1 --min-valid 1
 ```
 
-These small control counts illustrate syntax only. A missing executable
-produces `UNKNOWN`. The wrapper tests use synthetic output.
+## Runners and isolation
 
-## Containment and trust boundaries
+- **Local** (default for `audit`): runs in temporary copies with an isolated
+  `HOME` and `TMPDIR`. Use `--require-network-isolation` to forbid local runs.
+- **Docker** (`--runner docker --image ...`, default `python:3.12-slim`):
+  disables networking, drops capabilities, and mounts the candidate and pack
+  read-only. Fails closed (`INCONCLUSIVE`) if Docker is unavailable.
+- **Pinned base**: pass `--base-sha` and `--pin-base-sha` when stamping to
+  require the exact audited base commit during `verify`.
 
-- **Local.** The default for `audit` runs trusted commands on temporary
-  copies. Reports set `network_isolated: false`. Use
-  `--require-network-isolation` to refuse local execution.
-- **Docker.** Use `--runner docker` with a trusted `--image`. The default is
-  `python:3.12-slim`. For reproducibility supply an image pinned by digest.
-  The runner disables networking, drops capabilities and mounts the
-  candidate and any supplied pack read-only. Docker unavailability produces
-  an unknown result without falling back to local execution. Built-in
-  held-out workers omit the pack mount. The trusted grader runs on the host.
-- **Base revision.** Use `--base-sha` and `--pin-base-sha` when stamping,
-  then `--pin-base-sha` with `--repo` and `--base` during verification to
-  require the audited base commit.
-- **Before execution.** A failed stamp, expiry, pack integrity, policy,
-  command or runner-binding check leaves the verdict inconclusive.
+See [SECURITY.md](SECURITY.md) for deployment boundaries and data handling.
 
-## Cross-harness plugins and CI
+## CI Action and agent plugins
 
-### GitHub Action for the gate
+### GitHub Action (gate)
 
-The root [composite action](action.yml) wraps [the gate script](scripts/ci_gate.sh).
-For pack-free PR advice, use [the selective workflow](docs/PR-REVIEW.md).
-The gate action installs its own checkout and runs verifier commands. Use a
-reviewed copy of EnvCert, trusted CI configuration and a pack and stamp outside
-the candidate tree. Never load the action itself from an untrusted PR.
-
-This step assumes a trusted, pinned EnvCert checkout at `./tools/envcert` and
-a separate Git repository at `./candidate` containing both commits. Provision
-the pack and stamp in the runner's temporary directory first. The stamp must
-authorize the Docker runner and image. Use a read-only checkout without
-persisted Git credentials.
+The root [action.yml](action.yml) runs `envcert audit` or `envcert verify` via
+[scripts/ci_gate.sh](scripts/ci_gate.sh). Keep the pack and stamp outside the
+candidate repository; set `block-on-fail: "true"` to fail CI on `REFUTED` or
+`INCONCLUSIVE` verdicts (defaults to shadow mode).
 
 ```yaml
 - uses: ./tools/envcert
@@ -355,20 +288,12 @@ persisted Git credentials.
     block-on-fail: "false"
 ```
 
-Use `mode: git` for commit comparisons. In directory mode (`mode: verify`),
-supply both `workspace` and `base-workspace`. The default shadow setting can
-leave CI green after a failed check. Inspect the JSON report and raw exit
-code first. Set `block-on-fail: "true"` to propagate refuted and inconclusive
-results to CI.
-
 ### Claude Code and OMP plugins
 
-The [local marketplace](.claude-plugin/marketplace.json) points to the
-[plugin directory](plugin/). Claude Code uses a `PreToolUse` shell hook.
-OMP uses a TypeScript extension and provides `/envcert-status`.
+Install the authoring guard plugin from this checkout:
 
-```bash
-# Claude Code (CLI)
+```sh
+# Claude Code
 claude plugin marketplace add /path/to/envcert
 claude plugin install envcert@envcert-marketplace
 
@@ -377,40 +302,18 @@ omp plugin marketplace add /path/to/envcert
 omp plugin install envcert@envcert-marketplace
 ```
 
-Set `ENVCERT_PROTECT` to colon-separated paths or glob patterns for
-protected writes. Use `ENVCERT_PROTECT_READ` for protected reads, including
-held-out files and controls. For example, set these in the shell that
-launches the agent.
+Protect pack files, stamps, and held-out controls during agent sessions with
+colon-separated globs:
 
 ```sh
 export ENVCERT_PROTECT="/path/to/pack/**:/path/to/stamp.json"
 export ENVCERT_PROTECT_READ="/path/to/pack/heldout.py:/path/to/pack/positives/**:/path/to/pack/negatives/**"
 ```
 
-Treat plugin guards as authoring feedback. A trusted CI job must still
-check the stamp, compare frozen paths against the base, and run the
-required verifiers. See [the security policy](SECURITY.md).
+## Development and license
 
-## Verification and limits
+Run `make test` to execute the test suite. See [docs/RELEASE.md](docs/RELEASE.md)
+for wheel builds and release checks.
 
-Run `make test` for the local test suite. The package test needs the
-[build requirements](scripts/build-requirements.txt). Some checks skip if
-their environment is unavailable. [Release checks](docs/RELEASE.md) cover
-building and installing a candidate. The [independent assessment checklist](docs/ASSESSMENT.md)
-describes a separate review using synthetic data.
-
-- Python PR reviews cover a bounded set of synchronous functions and changed
-  test modules. Unsupported inputs, collection errors and timeouts can leave
-  evidence incomplete. See [review coverage](docs/PR-REVIEW.md#what-the-evidence-covers).
-- AST mutation is Python-specific. For other targets, use explicit controls
-  and `--max-mutants 0` in a verifier audit.
-- A test suite can misreport its own behavior. A surviving variant or passing
-  generated test alone cannot establish whether a change is correct.
-- Local execution shares the host account. Docker reduces access but shares a
-  kernel. Use a dedicated isolated environment for code you do not trust.
-
-## Provenance and license
-
-[MIT](LICENSE), copyright Aditya Gupta. The gate adapts earlier MIT-licensed
-work by the same author. See [NOTICE](NOTICE) for attribution and
-[SPEC.md](SPEC.md) for the grading model.
+[MIT](LICENSE), copyright Aditya Gupta. See [NOTICE](NOTICE) for attribution and
+[SPEC.md](SPEC.md) for the grading contract.

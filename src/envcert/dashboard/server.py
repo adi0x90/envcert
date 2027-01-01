@@ -29,23 +29,23 @@ DEFAULT_DB = Path.home() / ".local/share/envcert/dashboard.sqlite3"
 
 
 def add_parser(sub):
-    p = sub.add_parser("dashboard", help="Serve the persistent local PR review dashboard")
+    p = sub.add_parser("dashboard", help="Run the local PR review dashboard")
     p.add_argument("operation", nargs="?", default="serve", choices=["serve", "pair", "revoke"],
-                   help="Serve a dashboard, issue a one-time code or revoke all workspace access")
+                   help="Start the server, print a pairing code, or revoke active sessions")
     storage = p.add_mutually_exclusive_group()
     storage.add_argument("--db", type=Path, help="SQLite database path")
-    storage.add_argument("--workspace", help="Separate named workspace under the local EnvCert data directory")
-    p.add_argument("--viewer", action="store_true", help="Pair for read-only access to saved reviews")
-    p.add_argument("--repository", help="Limit a viewer code to one connected owner/repository")
-    p.add_argument("--history-projects", type=Path, help="Trusted operator-configured project profile directory")
+    storage.add_argument("--workspace", help="Named workspace under the local EnvCert data directory")
+    p.add_argument("--viewer", action="store_true", help="Issue a read-only viewer pairing code")
+    p.add_argument("--repository", help="Scope a viewer code to one owner/repository")
+    p.add_argument("--history-projects", type=Path, help="Directory of project profile definitions")
     p.add_argument("--port", type=int, default=8791)
-    p.add_argument("--history-image", default=IMAGE, help="Trusted local Docker image for historical PR reviews")
+    p.add_argument("--history-image", default=IMAGE, help="Docker image used for local PR reviews")
     model = p.add_mutually_exclusive_group()
     model.add_argument("--history-openrouter-model", choices=[openrouter.MODEL],
-                       help="Enable per-review paid OpenRouter opt-in with OPENROUTER_API_KEY")
-    model.add_argument("--history-omp-model", help="Opt in to local OMP using this model ID on a trusted loopback server")
-    p.add_argument("--history-omp-port", type=int, default=8792, help="Local OpenAI-compatible model port")
-    p.add_argument("--sample", type=Path, help="Seed an isolated workspace from the offline shipping review.json")
+                       help="Enable OpenRouter test generation (requires OPENROUTER_API_KEY)")
+    model.add_argument("--history-omp-model", help="Model ID for local OMP test generation")
+    p.add_argument("--history-omp-port", type=int, default=8792, help="Port for local OpenAI-compatible model server")
+    p.add_argument("--sample", type=Path, help="Seed the workspace with a sample review.json")
 
 
 class Server(ThreadingHTTPServer):

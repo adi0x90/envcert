@@ -1,3 +1,3 @@
-"""envcert: verifier calibration and sealed mechanism gate for security checks."""
+"""envcert: mutation-based PR test review and patch verification gate."""
 
 __version__ = "0.1.0"

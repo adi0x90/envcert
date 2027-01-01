@@ -48,7 +48,7 @@ private while the maintainer assesses it.
 - The calibration CLI runs trusted commands locally by default. Even with
   Docker, custom held-out grader code can run on the host. Keep graders,
   packs, signing keys and CI configuration under trusted control. Supply a
-  base for frozen-test comparisons. See [containment](README.md#containment-and-trust-boundaries).
+  base for frozen-test comparisons. See [runners and isolation](README.md#runners-and-isolation).
 
 ## Release checks
 

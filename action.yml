@@ -1,5 +1,5 @@
-name: envcert verifier gate
-description: Calibrate a security verifier or gate candidate patches on stamped mechanism packs (advisory by default)
+name: EnvCert verifier gate
+description: Audit a security verifier or verify patches against a stamped EnvCert pack
 author: Aditya Gupta
 
 inputs:

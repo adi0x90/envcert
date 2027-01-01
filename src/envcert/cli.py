@@ -50,7 +50,7 @@ def _print_audit_summary(doc: dict[str, Any]) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="envcert", description="Calibrate security verifiers and gate patches on certified mechanism packs.")
+    p = argparse.ArgumentParser(prog="envcert", description="Find missing regression tests in Python PRs and calibrate security verifiers.")
     p.add_argument("--version", action="version", version=f"envcert {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 

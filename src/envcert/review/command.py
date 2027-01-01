@@ -11,19 +11,19 @@ from .sandbox import IMAGE
 
 
 def add_parser(sub):
-    p = sub.add_parser("review", help="Review PR tests in Docker without a stamp or a required pack")
-    p.add_argument("--metadata", type=Path, required=True, help="Normalized PR JSON, including full base and head IDs")
-    p.add_argument("--repo", type=Path, default=Path("."), help="Git object store containing both commits")
+    p = sub.add_parser("review", help="Run mutation-based test review on a PR in Docker")
+    p.add_argument("--metadata", type=Path, required=True, help="PR metadata JSON with base and head SHAs")
+    p.add_argument("--repo", type=Path, default=Path("."), help="Git repository containing both commits")
     p.add_argument("--out-dir", type=Path, default=Path("review-output"))
     p.add_argument("--labels", default=os.environ.get("ENVCERT_LABELS", "envcert"))
     p.add_argument("--min-lines", type=int, default=os.environ.get("ENVCERT_MIN_LINES", "0"),
-                   help="Select at or above this many PR additions plus deletions (0 disables)")
-    p.add_argument("--max-mutants", type=int, choices=range(1, 11), default=6, help="Per changed function")
-    p.add_argument("--image", default=IMAGE, help="Trusted pre-pulled Python image")
-    p.add_argument("--pack", action="append", type=Path, default=[], help="Trusted contract directory (repeatable)")
+                   help="Also select PRs with at least this many changed lines (0 disables)")
+    p.add_argument("--max-mutants", type=int, choices=range(1, 11), default=6, help="Mutants per changed function")
+    p.add_argument("--image", default=IMAGE, help="Python Docker image")
+    p.add_argument("--pack", action="append", type=Path, default=[], help="Contract pack directory (repeatable)")
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--context-out", type=Path, help="Write bounded generation context outside report artifacts")
-    mode.add_argument("--proposals", type=Path, help="Replay output of python -m envcert.review.omp")
+    mode.add_argument("--context-out", type=Path, help="Write test-generation context JSON (outside --out-dir)")
+    mode.add_argument("--proposals", type=Path, help="Replay proposals JSON from envcert.review.omp")
 
 
 def command(args: argparse.Namespace) -> int:

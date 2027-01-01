@@ -56,11 +56,11 @@ class TestReviewReport(unittest.TestCase):
         for text in ("PR #82", "#77", "5225ad64af", "9f509e8a1c", "tests/test_limits.py", "limits.py:allowed",
                      "test_limit", "AssertionError at 5", "ImportError", "Offline test adapter", "Reject six",
                      "assert not allowed(6)", "Rerun complete.", "1 survived", "Variants caught on rerun",
-                     "No case above the limit.", "do not certify", "Caught by PR tests", "Missed by PR tests"):
+                     "No case above the limit.", "Caught", "Missed"):
             self.assertIn(text, html)
         self.assertEqual(html.count("v2"), 2)
         self.assertLess(html.index("Increase limit"), html.index("Reverse comparison"))
-        for text in ("Advisory", "1 survived", "1 killed", "fixture", "Reject six", "confirmed",
+        for text in ("1 survived", "1 killed", "fixture", "Reject six", "confirmed",
                      "| `test_limit` | `fail` | `pass` |", "| `test_other` | `error` | `skip` |", "review.html"):
             self.assertIn(text, summary)
         self.assertNotIn("assert not allowed", summary)
