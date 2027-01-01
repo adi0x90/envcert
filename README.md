@@ -275,6 +275,23 @@ The root [action.yml](action.yml) runs `envcert audit` or `envcert verify` via
 candidate repository; set `block-on-fail: "true"` to fail CI on `REFUTED` or
 `INCONCLUSIVE` verdicts (defaults to shadow mode).
 
+From another repository, use the Action by release tag or pinned commit SHA:
+
+```yaml
+- uses: adi0x90/envcert@v0.1.0
+  with:
+    mode: git
+    repo: ./candidate
+    base: ${{ github.event.pull_request.base.sha }}
+    head: ${{ github.event.pull_request.head.sha }}
+    pack: ${{ runner.temp }}/trusted-pack
+    stamp: ${{ runner.temp }}/stamp.json
+    runner: docker
+    block-on-fail: "false"
+```
+
+From a local checkout, use `uses: ./tools/envcert` with the same inputs:
+
 ```yaml
 - uses: ./tools/envcert
   with:
