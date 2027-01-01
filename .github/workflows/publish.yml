@@ -1,0 +1,46 @@
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write  # OIDC trusted publishing; no long-lived PyPI token stored
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify release tag matches pyproject version
+        run: |
+          PKG_VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          echo "release tag=${GITHUB_REF_NAME} package version=$PKG_VERSION"
+          test "$GITHUB_REF_NAME" = "v$PKG_VERSION"
+
+      - name: Install build tooling
+        run: python -m pip install -r scripts/build-requirements.txt
+
+      - name: Run full release check and build verified candidate
+        run: make release-check PYTHON=python
+
+      - name: Stage only verified release archives
+        run: |
+          mkdir -p dist/pypi
+          cp "dist/$GITHUB_SHA"/*.whl "dist/$GITHUB_SHA"/*.tar.gz dist/pypi/
+
+      - name: Publish to PyPI via Trusted Publishing (OIDC)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/pypi/
