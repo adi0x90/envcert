@@ -254,9 +254,9 @@ class TestHistory(unittest.TestCase):
                 self.assertEqual(error.exception.code, 403)
             server.shutdown()
         with start() as server:
-            self.assertIn("Review dashboard", urlopen(server.url).read().decode())
+            self.assertIn("<title>EnvCert</title>", urlopen(server.url).read().decode())
             link = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}
-            self.assertIn("Review dashboard", urlopen(Request(server.url, headers=link)).read().decode())
+            self.assertIn("<title>EnvCert</title>", urlopen(Request(server.url, headers=link)).read().decode())
             with self.assertRaises(HTTPError) as error:
                 urlopen(Request(server.url + "/api/state", headers=link))
             self.assertEqual(error.exception.code, 403)

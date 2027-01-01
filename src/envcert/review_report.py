@@ -23,7 +23,7 @@ def _inline(value: object, limit: int = 120) -> str:
 
 
 def _variant_counts(counts):
-    return (f"Caught by PR tests ({counts['killed']} killed) · Missed by PR tests ({counts['survived']} survived)"
+    return (f"Caught ({counts['killed']} killed) · Missed ({counts['survived']} survived)"
             f" · {counts['unknown']} unknown · {counts['equivalent']} equivalent")
 
 
@@ -52,7 +52,7 @@ def render_summary(report: dict) -> str:
     status = report.get("status", "incomplete")
     pr = " " + _inline(f"#{report['number']}", 12) if report.get("number") else ""
     lines = [f"## EnvCert · PR test review{pr} · {_inline(status)}", "",
-             f"**Advisory only** · {_inline(report.get('title', ''))}", ""]
+             _inline(report.get('title', '')), ""]
     lines.extend("- " + _inline(reason, 180) for reason in report.get("reasons", [])[:2])
     if status != "skipped":
         gaps = report.get("gaps", [])
@@ -92,7 +92,7 @@ def _badge(status: str) -> str:
         "fail": "bad", "failed": "bad", "error": "bad",
         "survived": "warn", "incomplete": "warn", "unverified": "warn", "unknown": "warn",
     }.get(status, "muted")
-    text = {"killed": "Caught by PR tests", "survived": "Missed by PR tests"}.get(status, status)
+    text = {"killed": "Caught", "survived": "Missed"}.get(status, status)
     return f'<span class="badge {tone}">{_html(text)}</span>'
 
 
@@ -119,8 +119,7 @@ def _variant_table(variants: list[dict]) -> str:
     counts = Counter(v["status"] for v in variants)
     order = ("survived", "unknown", "killed", "equivalent")
     totals = _variant_counts(counts)
-    note = " A miss alone does not prove the variant behaves differently on valid inputs." if counts["survived"] else ""
-    rows = [f'<p>{totals}.{note}</p>']
+    rows = [f'<p>{totals}</p>']
     for v in sorted(variants, key=lambda v: order.index(v["status"]) if v["status"] in order else len(order)):
         evidence = "\n\n".join(filter(None, (v.get("detail"), v.get("change"))))
         rows.append(
@@ -161,8 +160,7 @@ def render_html(report: dict) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EnvCert · PR #{number} · {title}</title><style>{_CSS}</style></head>
 <body><header><div class="wrap">
-<div class="split"><div class="brand"><i aria-hidden="true"></i>EnvCert <span>Test review</span></div>
-<div class="advisory">Advisory only</div></div>
+<div class="split"><div class="brand"><i aria-hidden="true"></i>EnvCert <span>Test review</span></div></div>
 <div class="meta">{scope} &nbsp; · &nbsp; {_html(status)}</div>
 <h1>{title}</h1>
 <div class="split"><div>{reasons}</div><code>Base {base} &nbsp; → &nbsp; Patch {head}</code></div>
@@ -173,7 +171,7 @@ def render_html(report: dict) -> str:
         stats = [
             ("Failed on base", sum(t["base"] == "fail" for t in tests), len(tests)),
             ("Passed on patch", sum(t["head"] == "pass" for t in tests), len(tests)),
-            ("Missed by PR tests", sum(v["status"] == "survived" for v in variants), len(variants)),
+            ("Missed variants", sum(v["status"] == "survived" for v in variants), len(variants)),
             ("Confirmed suggestions", sum(s["status"] == "confirmed" for s in suggestions), len(suggestions)),
         ]
         diagnostics = "".join(_details(t["name"] + " · " + t.get("detail", "")) for t in report["diagnostics"])
@@ -195,7 +193,6 @@ def render_html(report: dict) -> str:
 <div class="split"><h2>Suggested tests</h2>{_badge(agent.get("status", "disabled"))}</div>
 <p>Generation · {_html(agent.get("detail", "") or "No details recorded.")}</p>""")
         if suggestions:
-            page.append('<p>Check each expectation against the issue or specification before adopting it.</p>')
             page.extend(_suggestion(item) for item in suggestions)
         else:
             page.append("<p>No proposed cases.</p>")
@@ -206,7 +203,7 @@ def render_html(report: dict) -> str:
         for target, contract in report.get("contracts", {}).items():
             page.append(f'<dt>{_html(target)}</dt><dd>{_html(contract)}</dd>')
         page.append(f'<dt>Runner</dt><dd>{_html(report.get("runner", "—"))}</dd></dl></section></div></div>')
-    page.append("</main><footer class=\"wrap\">EnvCert · Test quality advice only. Passing checks do not certify the patch.</footer></body></html>")
+    page.append("</main><footer class=\"wrap\">EnvCert · PR test review</footer></body></html>")
     return "\n".join(page)
 
 

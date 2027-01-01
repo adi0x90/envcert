@@ -153,9 +153,9 @@ def _variants(report, head, targets, after, image, limit):
                 item["detail"] += " No distinguishing input established. Equivalence is unresolved."
     witness = next((v["witness"] for v in report["variants"] if "witness" in v), None)
     if witness:
-        report["gaps"].append(witness + " Confirm the intended result against the specification and assert it.")
+        report["gaps"].append(witness)
     elif any(v["status"] == "survived" for v in report["variants"]):
-        report["gaps"].append("Check survivors against the issue. A surviving variant alone does not prove a gap.")
+        report["gaps"].append("One or more variants survived the PR tests.")
     if any(v["status"] == "unknown" for v in report["variants"]) and after:
         report["gaps"].append("Some variants could not be scored. Inspect the recorded per-variant results.")
     return replay
@@ -196,9 +196,9 @@ def _suggestion(test, base, head, replay, image):
             row["kills"].append(key)
     if row["kills"] or row["base"] == "fail":
         row["status"] = "confirmed"
-        row["detail"] = "Confirmed a behavioral difference only. Check the expected result against the specification."
+        row["detail"] = ""
     else:
-        row["detail"] = "Passed on the patch without demonstrating an assertion difference."
+        row["detail"] = "Passed on the patch without catching a missed variant."
     if row["base"] == "error":
         row["detail"] += " Base error: " + note
     if any(v[0] in ("skip", "error") for v in row["variants"].values()):

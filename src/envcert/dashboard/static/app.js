@@ -63,8 +63,8 @@ const time = date => date && Number.isFinite(Date.parse(date)) ? new Date(date).
 }) : "No timestamp";
 const old = (pr, run) => pr.head && run?.head && run.head !== pr.head;
 const onGitHub = repo => !repo.sample && !repo.local;
-const variantLabel = status => status === "killed" ? "Caught by PR tests" :
-  status === "survived" ? "Missed by PR tests" : status[0].toUpperCase() + status.slice(1);
+const variantLabel = status => status === "killed" ? "Caught" :
+  status === "survived" ? "Missed" : status[0].toUpperCase() + status.slice(1);
 const list = items => el("ul", "", items.map(item => el("li", "", item)));
 function badge(status) {
   let tone = "";
@@ -83,7 +83,8 @@ function select(label, options, selected, change) {
 function table(headers, rows, cls = "") {
   return div("scroll", el("table", cls,
     el("thead", "", el("tr", "", headers.map(h => el("th", {scope:"col"}, h)))),
-    el("tbody", "", rows.map(row => el("tr", "", row.map(cell => el("td", "", cell)))))));
+    el("tbody", "", rows.map(row => el("tr", "", row.map((cell, i) =>
+      el("td", headers[i] ? {"data-label": headers[i]} : "", cell)))))));
 }
 function stats(items, variants = false) {
   const line = div("stats", items.filter(([,count],i) => !variants || i < 3 || count).map(([title, count, color]) =>
@@ -139,8 +140,8 @@ async function api(path, data, html = false) {
 async function unlock() {
   session = await api("session");
   viewer = session.role === "viewer";
-  $("workspace-name").textContent = session.workspace + " workspace";
-  $("privileges").textContent = viewer ? "Read-only access" : "GitHub writes need confirmation";
+  $("workspace-name").textContent = session.workspace;
+  $("privileges").textContent = viewer ? "Read-only" : "Operator";
   $("viewer").hidden = !viewer;
   document.body.classList.remove("locked");
   refresh();
@@ -172,8 +173,8 @@ window.addEventListener("pageshow", e => { if (e.persisted) checkSession(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSession(); });
 function projectInfo(profile) {
   if (!profile) return "";
-  return el("details", "profile", el("summary", "", "Project inputs · ", code(profile.image)),
-    p("Configured by the workspace operator. Profile ", code(profile.sha256.slice(0,12))),
+  return el("details", "profile", el("summary", "", "Project profile · ", code(profile.image)),
+    p("Profile ", code(profile.sha256.slice(0,12))),
     profile.files.length > 0 && list(profile.files.map(code)));
 }
 function message(text, error = false) {
@@ -210,8 +211,8 @@ async function save(path, payload, redirect = false) {
 }
 function connectionInfo() {
   $("connection-info").textContent = $("offline").checked ?
-    "Use a local workspace for imported reports. No requests to GitHub." :
-    "Use the server’s GitHub access to read PRs and review artifacts. This does not install a workflow or change GitHub settings.";
+    "Import review.json files without connecting to GitHub." :
+    "Reads PRs and workflow artifacts via your local GitHub CLI.";
 }
 function connect() {
   $("add-form").reset();
@@ -257,8 +258,8 @@ function commands() {
   if (repo && !viewer) add("Workspace", "settings", "Repository settings", go(baseURL(repo) + "/settings"), repo.name);
   add("Workspace", "all", "All repositories", go("#/all"));
   if (!viewer) add("Workspace", "plus", "Connect repository", connect);
-  add("Workspace", "sync", "Reload local data", refresh);
-  add("Workspace", "laptop", "Workspace settings", workspaceSettings);
+  add("Workspace", "sync", "Reload", refresh);
+  add("Workspace", "laptop", "Workspace", workspaceSettings);
   for (const r of repos) add("Repositories", r.sample ? "sample" : "repo", r.name, go(baseURL(r)), r.sample ? "Sample" : "");
   const results = $("choices");
   let index, matches;
@@ -359,9 +360,9 @@ function actions(repo) {
   const chooser = el("input", {type:"file", accept:".json,application/json", hidden:true,
     onchange:() => { importReport(repo, chooser.files[0]); chooser.value = ""; }});
   return div("actions",
-    !repo.sample && chooser, !repo.sample && button("Import review", () => chooser.click(), "import", onGitHub(repo) ? "quiet" : "primary"),
-    link(baseURL(repo) + "/settings", onGitHub(repo) ? "GitHub Actions setup" : "Settings", "button", "settings"),
-    onGitHub(repo) && button("Sync GitHub", () => save("repos/" + repo.id + "/sync", {}), "sync", "primary"));
+    !repo.sample && chooser, !repo.sample && button("Import", () => chooser.click(), "import", onGitHub(repo) ? "quiet" : "primary"),
+    !repo.sample && link(baseURL(repo) + "/settings", onGitHub(repo) ? "GitHub Actions" : "Settings", "button", "settings"),
+    onGitHub(repo) && button("Sync", () => save("repos/" + repo.id + "/sync", {}), "sync", "primary"));
 }
 function navigation(repo, pr, settings) {
   currentRepo = repo;
@@ -376,8 +377,8 @@ function navigation(repo, pr, settings) {
   $("repositories").replaceChildren(
     link("#/all", "All repositories", repo ? "" : "selected", "all"),
     ...(!viewer ? [button("Connect repository", connect, "plus", "add")] : []),
-    el("h3", "", "Repositories"), ...real.map(item),
-    ...(sample.length ? [el("h3", "", "Sample workspace"), ...sample.map(item)] : []));
+    ...(real.length ? [el("h3", "", "Repositories"), ...real.map(item)] : []),
+    ...(sample.length ? [el("h3", "", "Sample"), ...sample.map(item)] : []));
   $("crumbs").replaceChildren(...(repo ? [
     repo.sample ? icon("sample") : icon("repo"), link(baseURL(repo), repo.name)
   ] : [icon("all"),"All repositories"]), ...(pr || settings ? [icon("right"), settings ? "Settings" : "#" + pr.number] : []));
@@ -398,32 +399,32 @@ function listing(repo, params) {
     .flatMap(r => r.prs.map(pr => ({r, pr, run:pr.runs[0], reviewed:pr.runs.find(run => run.status === "reviewed")})))
     .sort((a,b) => (b.pr.updated_at || "").localeCompare(a.pr.updated_at || ""));
   const sample = repo?.sample;
-  const note = !repo ? "Real repositories only. Sample data stays separate." : sample ?
-    "Sample data only. Explore a recorded review without connecting GitHub." : repo.local ?
-    "Local imports only. GitHub metadata is unavailable." :
-    (repo.synced_at ? "Synced " + time(repo.synced_at) : "No GitHub sync recorded.");
-  main.append(div("split page-top", div("", el("h1", "", "Pull requests"), (repo || !rows.length) && p(note)),
+  const showRules = !sample && !repo?.local;
+  const note = !repo || sample ? "" : repo.local ? "Local imports" :
+    (repo.synced_at ? "Synced " + time(repo.synced_at) : "Not synced yet");
+  main.append(div("split page-top", div("", el("h1", "", "Pull requests"), note && p(note)),
     repo ? actions(repo) : !viewer && !rows.length && button("Connect repository", connect, "plus", "primary")));
   if (repo?.notice) main.append(div("notice warning", repo.notice));
-  if (repo) main.append(el("details", "policy",
-    el("summary", "", onGitHub(repo) ? "Local selection" : "Local rules",
-      badge(repo.enabled ? "Enabled" : "Disabled")),
+  const policy = repo && onGitHub(repo) ? el("details", "policy",
+    el("summary", "", "Selection", badge(repo.enabled ? "Enabled" : "Disabled")),
     div("inline", "Labels", ...repo.labels.map(code),
       repo.min_lines ? "≥ " + repo.min_lines + " lines changed" : "Line threshold off",
-      !viewer && onGitHub(repo) && link(baseURL(repo) + "/settings", "Check live GitHub status")),
-    !viewer && onGitHub(repo) && p("Open a merged or closed PR to run EnvCert locally, independent of selection rules.")));
+      !viewer && link(baseURL(repo) + "/settings", "Configure"))) : null;
   if (!rows.length) {
-    main.append(empty("No pull requests here yet", viewer ? "This workspace has no saved pull requests." : repo ? (sample ? "No sample history available." :
-      repo.local ? "Import a review.json file to begin." : "Sync GitHub to check for recent PRs.") :
-      "Connect a repository or open a connected workspace to sync or import reviews."));
+    if (policy) main.append(policy);
+    main.append(empty("No pull requests yet", viewer ? "No saved pull requests in this workspace." : repo ? (sample ? "No sample PRs available." :
+      repo.local ? "Import a review.json file to get started." : "Sync GitHub to pull recent PRs.") :
+      "Connect a repository to sync PRs or import a review."));
     return;
   }
-  const totals = stats([
-    ["PRs", rows.length], ["With reports", rows.filter(x => x.run).length],
-    ["With PR test misses", rows.filter(x => x.run?.survived).length, "missed-count"]
-  ]);
-  if (repo) totals.append(main.querySelector(".policy"));
-  main.append(totals);
+  if (rows.length > 1 || policy) {
+    const totals = rows.length > 1 ? stats([
+      ["PRs", rows.length], ["Reviewed", rows.filter(x => x.run).length],
+      ["With misses", rows.filter(x => x.run?.survived).length, "missed-count"]
+    ]) : div("stats");
+    if (policy) totals.append(policy);
+    main.append(totals);
+  }
   if (rows.some(({r,pr}) => historical(r,pr))) {
     const progress = div("");
     main.append(progress);
@@ -452,8 +453,8 @@ function listing(repo, params) {
   const state = select("PR state", [["","All states"],["open","Open"],["merged","Merged"],["closed","Closed"],["unknown","Unknown"]], params.get("state"), update);
   const eligibility = select("Eligibility", [["","Any eligibility"],["eligible","Eligible"],["skipped","Skipped"],["disabled","Disabled"],["closed","Closed"],["unknown","Unknown"]], params.get("eligibility"), update);
   const historyFilter = select("Review history", [["","Any review"],["local","Local replays"],["ever","Ever reviewed"],["reviewed","Latest reviewed"],
-    ["incomplete","Latest incomplete"],["skipped","Latest skipped"],["none","No review report"],
-    ["old","Older revision"],["miss","Missed by PR tests"]], params.get("review"), update);
+    ["incomplete","Latest incomplete"],["skipped","Latest skipped"],["none","No review"],
+    ["old","Older revision"],["miss","Has misses"]], params.get("review"), update);
   function update() {
     const query = new URLSearchParams();
     const values = {q:search.value, state:state.value, eligibility:eligibility.value, review:historyFilter.value};
@@ -470,30 +471,37 @@ function listing(repo, params) {
       if (f === "skipped" && !run) return pr.activity?.status === "review skipped";
       return !f || (f === "none" ? !run : f === "old" ? old(pr,run) : f === "miss" ? run?.survived : run?.status === f);
     });
-    const body = found.map(({r,pr,run,reviewed}) => [
-      div("pr-title", icon("pull"), div("", link(prURL(r,pr), pr.title || "Untitled PR"),
-        p((repo ? "" : r.name + " · ") + "#" + pr.number + " · " + pr.state),
-        (old(pr,run) || old(pr,reviewed)) && p(r.local ? "Latest import · " : "Current head · ", code(short(pr.head))))),
-      el("details", "why", el("summary", "", badge(pr.eligibility)), p(pr.reasons.join(" · "))),
-      run ? div("latest", badge(run.status), old(pr,run) ?
-        el("p", "missed-count", "Older revision · ", code(short(run.head))) : "",
-        run.source === "Local OMP" ? p(run.provider === "openrouter" ? "OMP · OpenRouter" : "Local OMP") :
-          ["Local replay","Local import"].includes(run.source) && p(run.source),
-        reviewed && run !== reviewed && p(link(prURL(r,pr) + "/runs/" + reviewed.id + "/tests", "Prior review · " + short(reviewed.head)))) : activity(r,pr),
-      run && run.status !== "skipped" ? div("outcomes", link(prURL(r,pr) + "/runs/" + run.id + "/tests",
-        run.tests + (run.tests === 1 ? " test" : " tests")),
-        p(run.killed + " caught · ", el("span", run.survived ? "missed-count" : "", run.survived + " missed"),
-          (run.unknown ? " · " + run.unknown + " unknown" : "") + (run.equivalent ? " · " + run.equivalent + " equivalent" : "")),
-        run.source === "Local OMP" && p(link(prURL(r,pr) + "/runs/" + run.id + "/suggestions",
-          "OMP caught " + run.caught + " of " + run.survived + (run.survived === 1 ? " miss" : " misses"),
-          run.caught === run.survived ? "omp-link" : "omp-link partial", "spark")),
-        run.diagnostics > 0 && p("Collection or runner issue")) : "—",
-      div("date", el("span", {title:time(pr.updated_at)}, day(pr.updated_at)),
-        pr.runs.length > 0 && p(pr.runs.length + (pr.runs.length === 1 ? " report" : " reports"))),
-      link(prURL(r,pr), el("span", "sr", "Open PR #" + pr.number), "go", "right")
-    ]);
+    const headers = showRules ? ["Pull request","Selection","Latest run","Results","Updated",""] :
+      ["Pull request","Latest run","Results","Updated",""];
+    const body = found.map(({r,pr,run,reviewed}) => {
+      const cells = [
+        div("pr-title", icon("pull"), div("", link(prURL(r,pr), pr.title || "Untitled PR"),
+          p((repo ? "" : r.name + " · ") + "#" + pr.number + " · " + pr.state),
+          (old(pr,run) || old(pr,reviewed)) && p(r.local ? "Latest import · " : "Current head · ", code(short(pr.head))))),
+      ];
+      if (showRules) cells.push(el("details", "why", el("summary", "", badge(pr.eligibility)), p(pr.reasons.join(" · "))));
+      cells.push(
+        run ? div("latest", badge(run.status), old(pr,run) ?
+          el("p", "missed-count", "Older revision · ", code(short(run.head))) : "",
+          run.source === "Local OMP" ? p(run.provider === "openrouter" ? "OMP · OpenRouter" : "Local OMP") :
+            ["Local replay","Local import"].includes(run.source) && p(run.source),
+          reviewed && run !== reviewed && p(link(prURL(r,pr) + "/runs/" + reviewed.id + "/tests", "Prior review · " + short(reviewed.head)))) : activity(r,pr),
+        run && run.status !== "skipped" ? div("outcomes", link(prURL(r,pr) + "/runs/" + run.id + "/tests",
+          run.tests + (run.tests === 1 ? " test" : " tests")),
+          p(run.killed + " caught · ", el("span", run.survived ? "missed-count" : "", run.survived + " missed"),
+            (run.unknown ? " · " + run.unknown + " unknown" : "") + (run.equivalent ? " · " + run.equivalent + " equivalent" : "")),
+          run.source === "Local OMP" && p(link(prURL(r,pr) + "/runs/" + run.id + "/suggestions",
+            "OMP caught " + run.caught + " of " + run.survived + (run.survived === 1 ? " miss" : " misses"),
+            run.caught === run.survived ? "omp-link" : "omp-link partial", "spark")),
+          run.diagnostics > 0 && p("Collection or runner issue")) : "—",
+        div("date", el("span", {title:time(pr.updated_at)}, day(pr.updated_at)),
+          pr.runs.length > 0 && p(pr.runs.length + (pr.runs.length === 1 ? " report" : " reports"))),
+        link(prURL(r,pr), el("span", "sr", "Open PR #" + pr.number), "go", "right")
+      );
+      return cells;
+    });
     clear.hidden = !query.size;
-    results.replaceChildren(body.length ? table(["Pull request","Local rules","Latest run","Evidence","Updated",""], body, "history") :
+    results.replaceChildren(body.length ? table(headers, body, "history" + (showRules ? "" : " compact")) :
       empty("No matching PRs", "Try another search or clear the filters."));
   }
   const clear = button("Clear", () => {
@@ -501,8 +509,11 @@ function listing(repo, params) {
     update();
   }, "", "quiet");
   const filter = (symbol,input) => div("filter", icon(symbol), input);
-  main.append(div("filters", div("search", icon("search"), search), filter("pull",state),
-    filter("settings",eligibility), filter("history-clock",historyFilter), clear), results);
+  if (rows.length > 1 || params.size > 0) {
+    main.append(div("filters", div("search", icon("search"), search), filter("pull",state),
+      showRules && filter("settings",eligibility), filter("history-clock",historyFilter), clear));
+  }
+  main.append(results);
   if (!viewer && repo?.has_more && onGitHub(repo)) {
     main.append(div("split older", p("Sync refreshes the 100 most recently updated PRs."),
       button("Load older PRs", () => save("repos/" + repo.id + "/older", {}), "import")));
@@ -532,7 +543,7 @@ function preview(pr, rules) {
 const variableNames = ["ENVCERT_REVIEW","ENVCERT_LABELS","ENVCERT_MIN_LINES"];
 const operationNames = {install:"Open setup PR", merge:"Merge setup PR", apply:"Apply saved settings",
   "omp-on":"Enable paid OMP", "omp-off":"Disable OMP"};
-const inferenceNote = "OMP generation starts off. It requires separate approval and a protected GitHub environment.";
+const inferenceNote = "OMP test generation starts off and requires an approved GitHub environment.";
 
 function variableTable(status, changedOnly = false) {
   const names = variableNames.filter(name => !changedOnly || status.changes.includes(name));
@@ -674,7 +685,6 @@ function settings(repo) {
       return [link(prURL(repo,pr), "#" + pr.number + " " + pr.title), badge(outcome), reason];
     });
     result.replaceChildren(el("h2", "", "Eligibility preview"),
-      p("Uses the latest local metadata. Saved runs stay unchanged."),
       submit.disabled ? el("p", "error", invalid ? labels.validationMessage : threshold.validationMessage) :
         rows.length ? table(["PR","Preview","Reason"], rows) : empty("No PRs to preview", "Sync or import a review first."));
   }
@@ -685,11 +695,11 @@ function settings(repo) {
     try { await save("repos/" + repo.id + "/settings", read()); }
     finally { form.inert = false; }
   }}, el("h2", "", remote ? "Selection draft" : "Selection rules"),
-    remote && p("Saving is local. Apply the saved draft separately to change GitHub."),
+    remote && p("Saved locally until you apply it to GitHub."),
     el("label", "check", enabled, "Enable review selection"),
-    el("label", "", "Labels", labels), p("Comma-separated. Match any label on the PR or a linked issue."),
+    el("label", "", "Labels", labels), p("Match any label on the PR or a linked issue (comma-separated)."),
     el("label", "", "Minimum changed lines", threshold),
-    p("Optional. Additions plus deletions across the PR. Meeting this threshold also qualifies an unlabeled PR. Use 0 to turn it off."),
+    p("Qualify unlabeled PRs at or above this diff size (0 disables)."),
     div("actions", submit, link(baseURL(repo), "Cancel", "button")));
   main.append(div("split page-top", div("", el("h1", "", "Repository settings"), p(repo.name)),
     link(baseURL(repo), "Back to pull requests", "button")));
@@ -709,7 +719,7 @@ function testView(report) {
   const regressions = tests.filter(t => t.base === "fail" && t.head === "pass").length;
   return div("evidence", div("panel",
     tests.length > 0 && div("inline test-total", el("b", "", passed + " of " + tests.length + " passed on patch"),
-      el("span", "muted", regressions + " failed an assertion on base and passed on patch")),
+      regressions > 0 && el("span", "muted", regressions + " failed on base, passed on patch")),
     Array.isArray(report.diagnostics) && report.diagnostics.length > 0 && el("details", "", el("summary", "", "Collection and runner diagnostics"),
       report.diagnostics.map(t => el("pre", "note", t?.detail))),
     tests.length || changes.length ? table(["Test","Change","Base","Patch"], [
@@ -752,18 +762,18 @@ function variantView(report) {
         (!caught.length || !actual.size) && original && p(original),
         unresolved.length > 0 && el("details", "trace", el("summary", "", "Inconclusive reruns · " + unresolved.length),
           unresolved.map(s => div("", s.title, " · ", badge(s.variants[v.id][0]), el("pre", "note", s.variants[v.id][1])))),
-        actual.size ? el("details", "observations", el("summary", "", "PR test outcomes · " + outcomes.length),
-          caught.length > 0 && original && p("Original measurement · ", original),
-          table(["PR test","Patch","Variant","Result"], outcomes)) : p("No per-test execution data recorded."),
+        actual.size ? el("details", "observations", el("summary", "", "Test outcomes · " + outcomes.length),
+          table(["Test","Patch","Variant","Result"], outcomes)) : p("No per-test results recorded."),
         caught.length > 0 && div("notice", "Caught by suggested tests", list(caught.map(s => {
           const check = report.agent?.protocol === "independent-assertions" && assertionLine(s);
           return check ? el("code", "", python(check)) : s.title;
         }))));
     }));
-    if (!matching.length) rows.append(empty("No matching variants", "No variant results in this selection."));
+    if (!matching.length) rows.append(empty("No matching variants", "No variants match this filter."));
   }
   draw();
-  return div("", div("split variant-heading", p("Caught means a passing patch test failed an assertion on the variant. A miss alone does not prove a bug."), filter), rows);
+  const statuses = new Set(variants.map(v => v.status));
+  return div("", statuses.size > 1 && div("split variant-heading", div(""), filter), rows);
 }
 function testPull(repo, pr, run, selected, saved) {
   const path = "repos/" + repo.id + "/prs/" + pr.number + "/runs/" + run.id + "/tests/";
@@ -801,8 +811,7 @@ function testPull(repo, pr, run, selected, saved) {
   }
   async function preview() {
     controls.replaceChildren(cancel);
-    body.replaceChildren(div("notice", "Checking the default branch and running the selected tests in offline Docker…",
-      p("No GitHub writes or model calls.")));
+    body.replaceChildren(div("notice", "Checking the default branch and running the selected tests in Docker…"));
     try {
       const plan = await api(path + "preview", target);
       if (!modal.isConnected || !modal.open) return;
@@ -812,7 +821,7 @@ function testPull(repo, pr, run, selected, saved) {
       body.replaceChildren(
         div("notice" + (passed ? " success" : " error"),
           el("b", "", passed ? selected.length + " of " + selected.length + " selected tests passed" : "Unable to verify the selection"),
-          p("Checked on ", code(plan.base), " at ", code(short(plan.sha)), " in offline Docker. Only this file ran."),
+          p("Checked on ", code(plan.base), " at ", code(short(plan.sha)), " in Docker."),
           el("details", "", el("summary", "", "Test results"), plan.results.map(t =>
             div("test-outcome", badge(t.status), code(t.name), t.note && el("pre","note", t.note))))),
         projectInfo(plan.project),
@@ -820,9 +829,9 @@ function testPull(repo, pr, run, selected, saved) {
         el("h3", "", plan.title), p(plan.body),
         div("split", el("b", "", "New file"), code(plan.path)),
         diffView(plan.diff),
-        passed ? p((plan.reuse ? "Reuse the verified branch" : "Create a branch and one commit") +
-          " and open a PR in " + repo.name + ". GitHub may run CI and notify reviewers. No automatic merge.") :
-          p("Review the test results and change your selection before opening a PR."));
+        passed ? p((plan.reuse ? "Reuses the verified branch" : "Creates a branch and commit") +
+          " and opens a PR in " + repo.name + ".") :
+          p("Review the test results and update your selection before opening a PR."));
       controls.replaceChildren(button("Back to tests", close));
       if (passed) controls.append(button("Open PR in " + repo.name, () => create(plan), "pull", "primary"));
     } catch (err) {
@@ -856,7 +865,7 @@ function suggestionView(report, repo, pr, run) {
     preview.disabled = ids.length === 0;
     info.replaceChildren(el("b", "", ids.length ? ids.length + " selected · " + hits(ids).size + " of " + run.survived +
       (run.survived === 1 ? " miss caught" : " misses caught") : "Select tests for a PR"),
-      p("Preview checks the selection on today’s default branch. No model call."));
+      p("Preview runs selected tests against the default branch."));
     if (run.test_pr) info.append(link("https://github.com/" + repo.name + "/pull/" + run.test_pr.number,
       "View PR #" + run.test_pr.number + " · " + run.test_pr.selected.length + " tests"));
   }
@@ -900,16 +909,16 @@ function suggestionView(report, repo, pr, run) {
     draw();
   }
   const skipped = report.agent?.duplicates_skipped;
-  return div("", el("details", {class:"generation",open:!selectable || !suggestions.length},
-    el("summary", "", "Test generation", badge(report.agent?.status), report.agent?.model && code(report.agent.model),
+  return div("", el("details", {class:"generation",open:!suggestions.length},
+    el("summary", "", "Generation", badge(report.agent?.status), report.agent?.model && code(report.agent.model),
       skipped > 0 && (skipped + (skipped === 1 ? " duplicate skipped" : " duplicates skipped"))),
-    p(report.agent?.detail),
-    suggestions.length > 0 && !viewer && !selectable && p("PR creation requires individual tests from a current dashboard OMP run."),
+    report.agent?.detail && p(report.agent.detail),
+    !repo.sample && suggestions.length > 0 && !viewer && !selectable && p("PR creation requires tests from a current dashboard OMP run."),
     viewer && run.test_pr && link("https://github.com/" + repo.name + "/pull/" + run.test_pr.number,
       "View PR #" + run.test_pr.number + " · " + run.test_pr.selected.length + " tests")),
     !suggestions.length && (skipped > 0
-      ? empty("No new tests to run", "Only repeated checks were recognized. Review the missed variants.")
-      : empty("No suggestions recorded", "Review the PR tests and variant outcomes.")),
+      ? empty("No new tests to run", "Only duplicate assertions were generated.")
+      : empty("No suggested tests", "No tests were generated for this run.")),
     choices.size > 0 && bar, cards.length > 0 && div("proposals", cards));
 }
 // Explicit local replays are separate from GitHub Actions selection and configuration.
@@ -961,21 +970,19 @@ function historyPanel(repo, pr, run) {
     if (paid && !onlyMisses) auto.onchange = () => {
       launch.textContent = auto.checked ? paidLabel : "Run locally";
     };
-    modal.append(el("h2", {id:"history-title"}, saved ? "Replay saved assertions" : onlyMisses ? "Test missed variants with OMP" : "Run EnvCert locally?"),
+    modal.append(el("h2", {id:"history-title"}, saved ? "Replay saved assertions" : onlyMisses ? "Generate tests for missed variants" : "Run EnvCert locally"),
       p(el("b", "", repo.name + " #" + pr.number), " · ", code(short(pr.head)), " · ", pr.state),
-      onlyMisses ? p("Rebuild the ", el("b", "", baseline.survived + " missed variants"),
-        " from local measurement #" + baseline.id + ". Earlier suggestions stay out of the prompt.") :
-        p("Fetch the original PR and merge base from GitHub. Execute changed Python tests on both revisions and generated variants in offline Docker containers. Image · ", code(image)),
+      onlyMisses ? p("Rebuilds the ", el("b", "", baseline.survived + " missed variants"),
+        " from run #" + baseline.id + " and generates assertions.") :
+        p("Fetches base and patch from GitHub and runs tests and variants in offline Docker (", code(image), ")."),
       projectInfo(project),
-      saved ? div("notice", "Run each assertion from OMP run #" + run.id + " independently in offline Docker. No new model call. Failed patch assertions stay visible and receive no credit.") :
-      omp ? div("notice", !onlyMisses && el("label", "check", auto, "Automatically test missed variants with OMP"),
-        paid ? div("", p(el("b", "", "Paid OpenRouter · "), code(omp.model)),
-          p("Generating tests sends private source, test, PR and issue excerpts, missed diffs and probe observations to OpenRouter and Modal. One paid request, up to 3,072 output tokens. Zero data retention requested. No automatic retry.")) :
-          div("", p("Local model · ", code(omp.model), " on port " + omp.port),
-            p("OMP uses PR and issue excerpts, functions, tests, variant changes and probe observations to write assertions.")),
-        p("EnvCert filters repeated checks and tests up to three new assertions per function. Tests that pass on the patch run against the base and each miss in offline Docker.")) :
-        p("OMP is off. Start the dashboard with --history-omp-model or --history-openrouter-model."),
-      p("No GitHub writes or hosted workflows. Reports stay on this computer."),
+      saved ? div("notice", "Reruns each assertion from run #" + run.id + " in offline Docker.") :
+      omp ? div("notice", !onlyMisses && el("label", "check", auto, "Also generate tests for missed variants with OMP"),
+        paid ? div("", p(el("b", "", "OpenRouter · "), code(omp.model)),
+          p("Sends relevant source, test, PR/issue excerpts, and missed variant diffs to OpenRouter (one request, up to 3,072 output tokens, zero data retention requested).")) :
+          div("", p("Local model · ", code(omp.model), " (port " + omp.port + ")")),
+        p("Tests up to three new assertions per function against base, patch, and each missed variant.")) :
+        p("OMP is off. Start with --history-omp-model or --history-openrouter-model to generate tests."),
       div("actions", button("Cancel", () => modal.close()), launch));
     modal.onclose = () => modal.remove();
     main.append(modal);
@@ -1038,9 +1045,9 @@ async function detail(repo, pr, path, current) {
   const metadata = [pr.state, (!run || old(pr,run)) && currentHead, pr.additions != null && pr.deletions != null &&
     "+" + pr.additions + " −" + pr.deletions].filter(Boolean).join(" · ");
   main.append(div("split page-top", div("", el("h1", "", pr.title), p(metadata),
-    el("details", "current", el("summary", "", "Local eligibility", badge(pr.eligibility)), p(pr.reasons.join(" · ")),
-      p("PR labels · " + (pr.labels.join(", ") || "None recorded") +
-        pr.issues.map(i => "   /   Issue #" + i.number + " · " + (i.labels.join(", ") || "No labels")).join("")),
+    onGitHub(repo) && el("details", "current", el("summary", "", "Selection", badge(pr.eligibility)), p(pr.reasons.join(" · ")),
+      p("PR labels · " + (pr.labels.join(", ") || "None") +
+        pr.issues.map(i => " / Issue #" + i.number + " · " + (i.labels.join(", ") || "No labels")).join("")),
       !viewer && link(baseURL(repo) + "/settings", "Selection rules", "", "settings")))));
   const repeat = historical(repo, pr) && historyPanel(repo, pr, run);
   if (!run) {
@@ -1057,15 +1064,17 @@ async function detail(repo, pr, path, current) {
     if (!viewer) main.append(actions(repo));
     return;
   }
-  const pick = select("Saved review run", pr.runs.map(r => {
-    const revision = (old(pr,r) ? "Older revision · " : "") + short(r.head);
-    const label = r.source === "Local OMP" ?
+  const runLabel = r => {
+    const revision = old(pr,r) ? "Older · " + short(r.head) : short(r.head);
+    const parts = r.source === "Local OMP" ?
       ["#" + r.id, r.caught + "/" + r.survived + " caught",
-        r.provider === "openrouter" ? "OMP · OpenRouter" : "Local OMP", old(pr,r) && revision, day(r.created_at)] :
-      [time(r.created_at), revision, r.status, r.stage, r.source,
-        r.run_id ? "#" + r.run_id + " attempt " + r.attempt : "local " + r.id];
-    return [String(r.id), label.filter(Boolean).join(" · ")];
-  }), String(run.id), e => { location.hash = root + e.target.value + "/" + tab; });
+        r.provider === "openrouter" ? "OpenRouter" : "Local OMP", old(pr,r) && revision, day(r.created_at)] :
+      ["#" + r.id, r.stage === "replay" ? "With suggestions" : r.source, revision, day(r.created_at)];
+    return parts.filter(Boolean).join(" · ");
+  };
+  const pick = pr.runs.length > 1 ? select("Saved review run", pr.runs.map(r => [String(r.id), runLabel(r)]),
+    String(run.id), e => { location.hash = root + e.target.value + "/" + tab; }) :
+    el("span", "muted", runLabel(run));
   const runPicker = div("inline run", icon("history-clock"), pick);
   const report = await api("runs/" + run.id + "/view");
   if (current !== page) return;
@@ -1093,20 +1102,19 @@ async function detail(repo, pr, path, current) {
       run.source === "GitHub Actions" && workflowLink(repo,run.run_id)),details),
     projectInfo(["Local replay", "Local OMP"].includes(run.source) && report.historical?.project),
     report.title !== pr.title ? p("Recorded title · " + report.title) : "",
-    stats([["PR tests", (report.tests || []).length], [variantLabel("killed"),counts("killed"),"caught-count"],
+    stats([["Tests", (report.tests || []).length], [variantLabel("killed"),counts("killed"),"caught-count"],
       [variantLabel("survived"),counts("survived"),"missed-count"],
       ["Unknown",counts("unknown")], ["Equivalent",counts("equivalent")]], true),
     run.source === "Local OMP" ? div("omp-result split" + (allMissesCaught ? "" : " partial"),
       div("inline", icon(allMissesCaught ? "done" : "alert"),
       el("b", "", "OMP caught " + newCatches + " of " + counts("survived") +
-        (counts("survived") === 1 ? " missed variant" : " missed variants")),
-      el("span", "", (counts("killed") + newCatches) + " of " + variants.length + " variants caught across both runs"),
-      el("span", "sr", "Original PR outcomes are shown above. Each variant counts once.")),
-      link(root + run.measurement + "/variants", "Original measurement"),
-      tab !== "suggestions" && link(root + run.id + "/suggestions", "Generated tests"),
+        (counts("survived") === 1 ? " miss" : " misses")),
+      el("span", "", (counts("killed") + newCatches) + " of " + variants.length + " total")),
+      link(root + run.measurement + "/variants", "Baseline"),
+      tab !== "suggestions" && link(root + run.id + "/suggestions", "Suggested tests"),
       report.agent.generated_by && link(root + report.agent.generated_by + "/suggestions", "Source assertions")) :
-    caughtAgain.size > 0 ? div("notice", link(root + run.id + "/suggestions", "Suggested tests"),
-      " caught " + caughtAgain.size + " variant" + (caughtAgain.size === 1 ? "" : "s") + " on a separate rerun. Original PR results are shown above.") : "",
+    caughtAgain.size > 0 && tab !== "suggestions" ? div("notice", link(root + run.id + "/suggestions", "Suggested tests"),
+      " caught " + caughtAgain.size + " missed " + (caughtAgain.size === 1 ? "variant" : "variants") + ".") : "",
     el("nav", {class:"tabs","aria-label":"Review sections"}, tabs.map(([key,label]) =>
       link(root + run.id + "/" + key, label, key === tab ? "selected" : "",
         {tests:"tests",variants:"branch",suggestions:"spark",report:"report"}[key]))));

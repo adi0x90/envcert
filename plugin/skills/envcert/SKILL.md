@@ -1,11 +1,11 @@
 ---
 name: envcert
-description: Calibrate a security verifier (test suite, PoC script, or Semgrep rule) against bypass mutants and positive controls, certify it with a drift-bound stamp, and gate agent-written patches on sealed mechanism checks. Use when reviewing or merging AI-generated security fixes, auditing whether a security test suite catches bypasses, or running CI verification of agent patches.
+description: Audit whether a test suite, PoC, or Semgrep rule actually catches bypasses, stamp it, and verify patches against the stamp. Use when reviewing security fixes, checking test strength against mutations, or gating patches in CI.
 ---
 
-# envcert verifier calibration and gate
+# EnvCert
 
-`envcert` is a deterministic verifier audit and patch-verification tool. Grading does not call a model and needs no API keys.
+Run `envcert` to audit security verifiers and check patches against stamped packs. Grading is deterministic and needs no API keys.
 
 ## Core loop
 

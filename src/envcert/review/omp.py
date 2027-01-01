@@ -88,7 +88,7 @@ def main() -> int:
     try:
         if args.fixture:
             payload = read_json(args.fixture)
-            status, message = "fixture", "Recorded example response. No model call."
+            status, message = "fixture", "Sample fixture"
         else:
             payload = generate(context, args.model)
             status, message = "completed", "Tool-free OMP · " + args.model

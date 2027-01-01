@@ -136,7 +136,7 @@ export default function envcertExtension(pi: EnvExtensionAPI): void {
   });
 
   pi.registerCommand("envcert-status", {
-    description: "Show envcert protection settings and stamp/audit presence without adding it to model context",
+    description: "Show EnvCert protected paths and local stamp/audit status",
     handler: (_args, ctx) => {
       const exists = (rel: string) => { try { return fs.existsSync(path.join(ctx.cwd, rel)); } catch { return false; } };
       const body = [

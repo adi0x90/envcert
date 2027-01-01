@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EnvCert · Review dashboard</title>
+  <title>EnvCert</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -38,15 +38,14 @@
   <section id="lockscreen" aria-labelledby="unlock-title">
     <form id="pair">
       <div class="brand"><svg class="icon" aria-hidden="true"><use href="#mark"/></svg>EnvCert</div>
-      <h1 id="unlock-title">Unlock this workspace</h1>
-      <p>Enter the one-time code from the terminal where you started EnvCert. Codes expire in five minutes.</p>
-      <label>Pairing code<input id="pair-code" type="password" required autofocus maxlength="64" autocomplete="off" spellcheck="false" placeholder="Paste your code"></label>
+      <h1 id="unlock-title">Unlock workspace</h1>
+      <p>Paste the one-time code from your terminal.</p>
+      <label>Pairing code<input id="pair-code" type="password" required autofocus maxlength="64" autocomplete="off" spellcheck="false" placeholder="One-time code"></label>
       <p role="alert" class="error" id="pair-error"></p>
-      <button type="submit" class="primary">Unlock dashboard</button>
-      <details><summary>Get a new code</summary>
-        <p>Run this on the dashboard host as the workspace owner. Use the same <code>--workspace</code> or <code>--db</code> option as the server.</p>
+      <button type="submit" class="primary">Unlock</button>
+      <details><summary>Need a new code?</summary>
+        <p>Run in another terminal with the same <code>--workspace</code> or <code>--db</code> flag:</p>
         <pre>envcert dashboard pair</pre>
-        <p>For read-only access, ask the owner for a viewer code.</p>
       </details>
     </form>
   </section>
@@ -54,7 +53,7 @@
     <a class="brand" href="#/all"><svg class="icon" aria-hidden="true"><use href="#mark"/></svg>EnvCert</a>
     <nav id="repositories" aria-label="Repositories"></nav>
     <button type="button" class="local quiet" id="workspace-settings" aria-haspopup="dialog">
-      <svg class="icon" aria-hidden="true"><use href="#settings"/></svg>Workspace settings
+      <svg class="icon" aria-hidden="true"><use href="#settings"/></svg>Workspace
     </button>
   </aside>
   <div class="workspace">
@@ -69,15 +68,15 @@
     <main id="main"><p>Loading repositories…</p></main>
   </div>
   <dialog id="workspace-dialog" aria-labelledby="workspace-title">
-    <div class="split"><h2 id="workspace-title">Workspace settings</h2><button class="quiet" type="button" aria-label="Close" id="close-settings"><svg class="icon"><use href="#close"/></svg></button></div>
+    <div class="split"><h2 id="workspace-title">Workspace</h2><button class="quiet" type="button" aria-label="Close" id="close-settings"><svg class="icon"><use href="#close"/></svg></button></div>
     <div class="inline identity"><svg class="icon" aria-hidden="true"><use href="#laptop"/></svg><div><b id="workspace-name"></b><p id="privileges"></p></div></div>
     <div id="workspace-repo"></div>
-    <button class="quiet" type="button" id="refresh"><svg class="icon" aria-hidden="true"><use href="#sync"/></svg>Reload local data</button>
+    <button class="quiet" type="button" id="refresh"><svg class="icon" aria-hidden="true"><use href="#sync"/></svg>Reload</button>
     <button class="quiet" type="button" id="lock"><svg class="icon" aria-hidden="true"><use href="#exit"/></svg>Sign out</button>
   </dialog>
   <dialog id="palette" aria-label="Commands">
     <div class="inline prompt"><svg class="icon" aria-hidden="true"><use href="#search"/></svg>
-      <input type="text" id="command-search" role="combobox" aria-label="Find a command, repository or PR" aria-autocomplete="list" aria-controls="choices" aria-expanded="true" autocomplete="off" spellcheck="false" placeholder="Search commands, repositories or PRs…" autofocus>
+      <input type="text" id="command-search" role="combobox" aria-label="Find a command, repository or PR" aria-autocomplete="list" aria-controls="choices" aria-expanded="true" autocomplete="off" spellcheck="false" placeholder="Search commands, repos, or PRs…" autofocus>
       <button type="button" class="quiet" id="close-palette" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button>
     </div>
     <div id="choices" role="listbox" aria-label="Results"></div>
@@ -90,7 +89,7 @@
       <label class="check"><input type="checkbox" id="offline"> Local imports only</label>
       <p id="connection-info"></p>
       <p class="error" role="alert" id="connection-error"></p>
-      <button class="primary" type="submit">Connect repository</button>
+      <button class="primary" type="submit">Connect</button>
     </form>
   </dialog>
 </body>

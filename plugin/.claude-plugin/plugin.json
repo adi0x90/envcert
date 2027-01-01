@@ -1,5 +1,5 @@
 {
   "name": "envcert",
   "version": "0.1.0",
-  "description": "Verifier calibration and sealed mechanism gate for agent-written security fixes"
+  "description": "Protect EnvCert packs, stamps, and held-out controls during coding agent sessions"
 }
